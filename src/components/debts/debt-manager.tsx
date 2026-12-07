@@ -44,6 +44,7 @@ import { useFinwiseData } from '@/hooks/use-finwise-data';
 import { DebtItem } from '@/lib/types/finance';
 import { calculateEMI, calculateDebtPayoff } from '@/lib/finance/calculations';
 import { addDebt, updateDebt, deleteDebt } from '@/lib/finance/firestore-service';
+import { DebtStrategyLab } from './debt-strategy-lab';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -330,6 +331,9 @@ export function DebtManager() {
           </CardContent>
         </Card>
       )}
+
+      {/* Multi-Loan Avalanche vs. Snowball Optimizer */}
+      <DebtStrategyLab debts={finwise.debts} />
 
       {/* Loans Ledger Table */}
       <Card className="shadow-sm border border-border/70">

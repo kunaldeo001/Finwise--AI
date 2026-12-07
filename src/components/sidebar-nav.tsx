@@ -18,6 +18,7 @@ import {
   Sparkles,
   FileText,
   Settings,
+  FlaskConical,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -37,6 +38,7 @@ const menuItems: SidebarNavItem[] = [
   { href: '/investments', label: 'Investments', icon: TrendingUp },
   { href: '/debts', label: 'Debt & EMI', icon: CreditCard },
   { href: '/simulator', label: 'Simulator', icon: Calculator, badge: 'What-If' },
+  { href: '/wealth-lab', label: 'Wealth & Tax Lab', icon: FlaskConical, badge: 'Lab' },
   { href: '/subscriptions', label: 'Subscriptions', icon: Repeat },
   { href: '/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/assistant', label: 'AI Copilot', icon: Sparkles, badge: 'AI' },

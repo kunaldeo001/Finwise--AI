@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -48,10 +48,13 @@ import {
   Repeat,
   ArrowUpRight,
   ArrowDownRight,
+  Wand2,
+  CheckCircle2,
 } from 'lucide-react';
 import { useFinwiseData } from '@/hooks/use-finwise-data';
 import { Transaction, TransactionType, TransactionCategory } from '@/lib/types/finance';
 import { autoCategorizeTransaction } from '@/lib/finance/intelligence';
+import { parseNaturalLanguageTransaction } from '@/lib/finance/nl-transaction-parser';
 import { addTransaction, deleteTransaction } from '@/lib/finance/firestore-service';
 import { exportTransactionsCSV } from '@/lib/finance/export';
 import { useToast } from '@/hooks/use-toast';
@@ -88,6 +91,10 @@ export function TransactionsManager() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isCsvOpen, setIsCsvOpen] = useState(false);
   const [isScanOpen, setIsScanOpen] = useState(false);
+  const [nlInput, setNlInput] = useState('');
+  const [isNlSaving, setIsNlSaving] = useState(false);
+
+  const parsedNl = useMemo(() => parseNaturalLanguageTransaction(nlInput), [nlInput]);
 
   // Form states for manual transaction addition
   const [formData, setFormData] = useState({
@@ -118,9 +125,19 @@ export function TransactionsManager() {
     }
 
     if (!finwise.firestore || !finwise.user?.uid) {
+      finwise.addDemoTransaction({
+        merchant: formData.merchant.trim(),
+        amount: amt,
+        type: formData.type,
+        category: formData.category,
+        date: formData.date,
+        isRecurring: formData.isRecurring,
+        paymentMethod: formData.paymentMethod,
+        description: `Manual transaction - ${formData.merchant}`,
+      });
       toast({
-        title: 'Demo Session',
-        description: 'Transaction recorded in local demo state. Sign in to sync permanently.',
+        title: 'Demo Session Updated',
+        description: `Added ₹${amt.toLocaleString('en-IN')} to your active demo ledger.`,
       });
       setIsAddOpen(false);
       return;
@@ -163,6 +180,51 @@ export function TransactionsManager() {
       toast({ title: 'Deleted', description: 'Transaction removed.' });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Delete Failed', description: err.message });
+    }
+  };
+
+  const handleQuickNlSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!parsedNl.isValid || !parsedNl.amount) {
+      toast({
+        variant: 'destructive',
+        title: 'Could not parse entry',
+        description: 'Include an amount and merchant (e.g. "Paid ₹480 to Swiggy via UPI yesterday").',
+      });
+      return;
+    }
+
+    setIsNlSaving(true);
+    try {
+      const txPayload = {
+        merchant: parsedNl.merchant,
+        amount: parsedNl.amount,
+        type: parsedNl.type,
+        category: parsedNl.category,
+        date: parsedNl.date,
+        isRecurring: parsedNl.isRecurring,
+        paymentMethod: parsedNl.paymentMethod,
+        description: `Quick NL Log: "${parsedNl.rawInput.trim()}"`,
+      };
+
+      if (!finwise.firestore || !finwise.user?.uid) {
+        finwise.addDemoTransaction(txPayload);
+        toast({
+          title: 'Logged via Smart NL Parser',
+          description: `${parsedNl.type === 'income' ? '+' : '-'}₹${parsedNl.amount.toLocaleString('en-IN')} • ${parsedNl.merchant} (${parsedNl.category})`,
+        });
+      } else {
+        await addTransaction(finwise.firestore, finwise.user.uid, txPayload);
+        toast({
+          title: 'Transaction Committed',
+          description: `${parsedNl.type === 'income' ? '+' : '-'}₹${parsedNl.amount.toLocaleString('en-IN')} • ${parsedNl.merchant} (${parsedNl.category})`,
+        });
+      }
+      setNlInput('');
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Failed to log', description: err?.message || 'Error saving transaction.' });
+    } finally {
+      setIsNlSaving(false);
     }
   };
 
@@ -248,6 +310,100 @@ export function TransactionsManager() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Smart Natural-Language Quick-Log Bar */}
+      <Card className="border border-accent/35 bg-gradient-to-r from-accent/10 via-card to-card shadow-sm">
+        <CardContent className="p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="size-7 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center text-accent">
+                <Wand2 className="size-3.5" />
+              </div>
+              <div>
+                <h3 className="text-xs font-semibold text-foreground">
+                  Natural-Language Quick Log
+                </h3>
+                <p className="text-[11px] text-muted-foreground">
+                  Type naturally — our deterministic entity extractor parses amount, merchant, category, date & payment mode live.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                'Paid ₹480 to Swiggy via UPI yesterday',
+                'Salary credited 1.2L net banking',
+                'Netflix 649 monthly credit card',
+              ].map((sample) => (
+                <button
+                  key={sample}
+                  type="button"
+                  onClick={() => setNlInput(sample)}
+                  className="text-[10px] px-2 py-0.5 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/60 transition-colors"
+                >
+                  {sample}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <form onSubmit={handleQuickNlSubmit} className="flex flex-col sm:flex-row gap-2">
+            <Input
+              value={nlInput}
+              onChange={(e) => setNlInput(e.target.value)}
+              placeholder='Try: "Spent 1.5k on Uber via Credit Card yesterday" or "Received 15000 freelance"'
+              className="h-9 text-xs bg-background/80"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!parsedNl.isValid || isNlSaving}
+              className="h-9 text-xs gap-1.5 shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+            >
+              <CheckCircle2 className="size-3.5" />
+              {isNlSaving ? 'Logging...' : 'Log Entry'}
+            </Button>
+          </form>
+
+          {nlInput.trim().length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+              <Badge
+                variant="outline"
+                className={cn(
+                  'text-[10px]',
+                  parsedNl.type === 'income'
+                    ? 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10'
+                    : 'border-rose-500/40 text-rose-400 bg-rose-500/10'
+                )}
+              >
+                {parsedNl.type === 'income' ? 'INCOME' : 'EXPENSE'}
+              </Badge>
+              <Badge variant="secondary" className="text-[10px] font-semibold">
+                {parsedNl.amount !== null ? `₹${parsedNl.amount.toLocaleString('en-IN')}` : 'Amount ?'}
+              </Badge>
+              <Badge variant="outline" className="text-[10px]">
+                Merchant: {parsedNl.merchant || '—'}
+              </Badge>
+              <Badge variant="outline" className="text-[10px]">
+                Category: {parsedNl.category}
+              </Badge>
+              <Badge variant="outline" className="text-[10px]">
+                Mode: {parsedNl.paymentMethod}
+              </Badge>
+              <Badge variant="outline" className="text-[10px]">
+                Date: {parsedNl.date}
+              </Badge>
+              {parsedNl.isRecurring && (
+                <Badge className="text-[10px] bg-sky-500/15 text-sky-400 border border-sky-500/30">
+                  Recurring
+                </Badge>
+              )}
+              <span className="ml-auto text-[10px] text-muted-foreground">
+                Parser confidence: <span className="font-semibold text-foreground">{parsedNl.confidence}%</span>
+              </span>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Main Ledger Header Controls */}
       <Card className="shadow-sm border border-border/70">

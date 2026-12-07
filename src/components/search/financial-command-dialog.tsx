@@ -20,8 +20,12 @@ import {
   Sparkles,
   ArrowRight,
   Command,
+  Wand2,
 } from 'lucide-react';
 import { useFinwiseData } from '@/hooks/use-finwise-data';
+import { parseNaturalLanguageTransaction } from '@/lib/finance/nl-transaction-parser';
+import { addTransaction } from '@/lib/finance/firestore-service';
+import { useToast } from '@/hooks/use-toast';
 
 interface SearchResultItem {
   id: string;
@@ -37,6 +41,8 @@ export function FinancialCommandDialog() {
   const [query, setQuery] = useState('');
   const router = useRouter();
   const finwise = useFinwiseData();
+  const { toast } = useToast();
+  const parsedQuickLog = query.trim().length > 2 ? parseNaturalLanguageTransaction(query) : null;
 
   // Keyboard shortcut listener: Cmd+K / Ctrl+K
   useEffect(() => {
@@ -62,6 +68,7 @@ export function FinancialCommandDialog() {
     { id: 'p-inv', title: 'Investments', subtitle: 'Portfolio tracking & allocation', category: 'Page', url: '/investments' },
     { id: 'p-debts', title: 'Debt & EMI', subtitle: 'Loan prepayment simulator', category: 'Page', url: '/debts' },
     { id: 'p-sim', title: 'Financial Simulator', subtitle: 'What-If scenario projection engine', category: 'Page', url: '/simulator' },
+    { id: 'p-wealth', title: 'Wealth & Tax Lab', subtitle: 'Monte Carlo FIRE simulator & Old vs New Tax Optimizer', category: 'Page', url: '/wealth-lab' },
     { id: 'p-subs', title: 'Subscriptions', subtitle: 'Recurring bill & SaaS detector', category: 'Page', url: '/subscriptions' },
     { id: 'p-ai', title: 'AI Copilot', subtitle: 'Ask financial questions with real data', category: 'Page', url: '/assistant' },
     { id: 'p-rep', title: 'Reports', subtitle: 'Monthly AI Executive Summary', category: 'Page', url: '/reports' },
@@ -158,6 +165,35 @@ export function FinancialCommandDialog() {
     router.push(url);
   };
 
+  const handleQuickLogFromCommand = async () => {
+    if (!parsedQuickLog || !parsedQuickLog.isValid || !parsedQuickLog.amount) return;
+    const payload = {
+      merchant: parsedQuickLog.merchant,
+      amount: parsedQuickLog.amount,
+      type: parsedQuickLog.type,
+      category: parsedQuickLog.category,
+      date: parsedQuickLog.date,
+      isRecurring: parsedQuickLog.isRecurring,
+      paymentMethod: parsedQuickLog.paymentMethod,
+      description: `Cmd+K Quick Log: "${parsedQuickLog.rawInput.trim()}"`,
+    };
+    try {
+      if (!finwise.firestore || !finwise.user?.uid) {
+        finwise.addDemoTransaction(payload);
+      } else {
+        await addTransaction(finwise.firestore, finwise.user.uid, payload);
+      }
+      toast({
+        title: 'Quick-Logged via Cmd+K',
+        description: `${parsedQuickLog.type === 'income' ? '+' : '-'}₹${parsedQuickLog.amount.toLocaleString('en-IN')} • ${parsedQuickLog.merchant} (${parsedQuickLog.category})`,
+      });
+      setOpen(false);
+      setQuery('');
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Quick Log Failed', description: err?.message || 'Could not save entry.' });
+    }
+  };
+
   const getCategoryIcon = (category: SearchResultItem['category']) => {
     switch (category) {
       case 'Transaction':
@@ -195,7 +231,30 @@ export function FinancialCommandDialog() {
           </DialogHeader>
 
           <div className="max-h-[360px] overflow-y-auto divide-y divide-border/40 p-1">
-            {searchResults.length === 0 ? (
+            {parsedQuickLog?.isValid && parsedQuickLog.amount && (
+              <button
+                onClick={handleQuickLogFromCommand}
+                className="w-full text-left p-2.5 bg-emerald-500/10 hover:bg-emerald-500/15 rounded-lg flex items-center justify-between gap-3 transition-colors border border-emerald-500/30 mb-1"
+              >
+                <div className="flex items-center gap-3 overflow-hidden">
+                  <div className="size-7 rounded-md bg-emerald-500/20 flex items-center justify-center shrink-0">
+                    <Wand2 className="size-4 text-emerald-400" />
+                  </div>
+                  <div className="flex flex-col overflow-hidden">
+                    <span className="text-xs font-semibold text-emerald-400 truncate">
+                      Quick Log {parsedQuickLog.type === 'income' ? 'Income' : 'Expense'}: {parsedQuickLog.type === 'income' ? '+' : '-'}₹{parsedQuickLog.amount.toLocaleString('en-IN')} • {parsedQuickLog.merchant}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground truncate">
+                      {parsedQuickLog.category} • {parsedQuickLog.paymentMethod} • {parsedQuickLog.date}
+                    </span>
+                  </div>
+                </div>
+                <Badge className="text-[10px] bg-emerald-600 text-white shrink-0">
+                  Instant Log
+                </Badge>
+              </button>
+            )}
+            {searchResults.length === 0 && !parsedQuickLog?.isValid ? (
               <div className="p-8 text-center text-xs text-muted-foreground">
                 No matching financial records found for &quot;{query}&quot;.
               </div>

@@ -22,6 +22,8 @@ import {
   Layers,
   Sparkles,
   Repeat,
+  Fingerprint,
+  Zap,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -41,6 +43,7 @@ import {
   Area,
 } from 'recharts';
 import { useFinwiseData } from '@/hooks/use-finwise-data';
+import { analyzeBehavioralSpendDna } from '@/lib/finance/spend-dna';
 
 const PIE_COLORS = ['#10B981', '#3B82F6', '#8B5CF6', '#14B8A6', '#6366F1', '#F59E0B', '#64748B'];
 
@@ -92,6 +95,11 @@ export function AnalyticsDashboard() {
       netWorth: Math.round(curNW - (5 - idx) * 28000),
     }));
   }, [finwise.totals.netWorth]);
+
+  const spendDna = useMemo(
+    () => analyzeBehavioralSpendDna(finwise.transactions),
+    [finwise.transactions]
+  );
 
   return (
     <div className="space-y-6">
@@ -269,6 +277,79 @@ export function AnalyticsDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Behavioral Spend DNA & 10-Year Leak Compounding */}
+      <Card className="shadow-sm border border-violet-500/30 bg-gradient-to-r from-violet-500/5 via-card to-emerald-500/5">
+        <CardHeader className="p-4 sm:p-5 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <Fingerprint className="size-4 text-violet-400" />
+              Behavioral Spend DNA
+              <Badge className="text-[10px] bg-violet-500/20 text-violet-300 border border-violet-500/40">
+                {spendDna.archetype}
+              </Badge>
+            </CardTitle>
+            <CardDescription className="text-xs mt-0.5">
+              {spendDna.archetypeSummary}
+            </CardDescription>
+          </div>
+          {spendDna.topMerchant && (
+            <Badge variant="outline" className="text-[10px] self-start sm:self-auto">
+              Top Merchant: {spendDna.topMerchant.name} ({spendDna.topMerchant.sharePct}%)
+            </Badge>
+          )}
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="p-3 rounded-lg bg-muted/30 border border-border/60">
+              <div className="text-[11px] text-muted-foreground">Weekend vs. Weekday Burn</div>
+              <div className="text-lg font-bold mt-0.5 tabular-nums">
+                {spendDna.weekendMultiplier}x
+              </div>
+              <div className="text-[10px] text-muted-foreground">
+                ₹{spendDna.weekendAvgDailySpend.toLocaleString('en-IN')}/day wknd vs ₹{spendDna.weekdayAvgDailySpend.toLocaleString('en-IN')}/day wkdy
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg bg-muted/30 border border-border/60">
+              <div className="text-[11px] text-muted-foreground">Micro-Spends (&lt;₹500)</div>
+              <div className="text-lg font-bold mt-0.5 tabular-nums">
+                {spendDna.microSpendCount} txns ({spendDna.microSpendSharePct}%)
+              </div>
+              <div className="text-[10px] text-muted-foreground">
+                Totaling ₹{spendDna.microSpendTotal.toLocaleString('en-IN')}
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg bg-muted/30 border border-border/60">
+              <div className="text-[11px] text-muted-foreground">Convenience & Delivery</div>
+              <div className="text-lg font-bold mt-0.5 tabular-nums text-amber-400">
+                {spendDna.convenienceSharePct}%
+              </div>
+              <div className="text-[10px] text-muted-foreground">
+                ₹{spendDna.convenienceDeliverySpend.toLocaleString('en-IN')} total spend
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30">
+              <div className="text-[11px] text-emerald-300 font-medium">10-Yr SIP Opportunity Cost</div>
+              <div className="text-lg font-bold mt-0.5 tabular-nums text-emerald-400">
+                ₹{spendDna.tenYearSipOpportunityCost.toLocaleString('en-IN')}
+              </div>
+              <div className="text-[10px] text-muted-foreground">
+                If discretionary leaks compounded @ 12% p.a.
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 text-xs p-3 rounded-lg bg-card border border-border/60">
+            <Zap className="size-4 text-amber-400 shrink-0 mt-0.5" />
+            <span className="text-muted-foreground">
+              <strong className="text-foreground">Actionable Behavioral Pivot:</strong> {spendDna.topActionableCut}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Row 3: Month-over-Month Category Spending Comparison Table */}
       <Card className="shadow-sm border border-border/70">
