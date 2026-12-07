@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useFinwiseData } from '@/hooks/use-finwise-data';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tilt3DCard } from '@/components/ui/tilt-3d-card';
 
 export function OverviewCards() {
   const { totals, isLoading } = useFinwiseData();
@@ -48,7 +49,8 @@ export function OverviewCards() {
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3.5">
       {/* 1. Total Balance */}
-      <Card className="relative overflow-hidden shadow-xs border border-border/70 hover:border-emerald-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-emerald-500">
+      <Tilt3DCard maxTiltDeg={7} glowColor="rgba(16, 185, 129, 0.18)" className="rounded-xl">
+      <Card className="h-full relative overflow-hidden shadow-xs border border-border/70 hover:border-emerald-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-emerald-500">
         <CardHeader className="p-3.5 pb-1 flex flex-row items-center justify-between space-y-0">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Total Balance
@@ -64,9 +66,11 @@ export function OverviewCards() {
           <span className="text-[10px] text-muted-foreground font-medium">Available liquid cash</span>
         </CardContent>
       </Card>
+      </Tilt3DCard>
 
       {/* 2. Monthly Income */}
-      <Card className="relative overflow-hidden shadow-xs border border-border/70 hover:border-emerald-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-emerald-500">
+      <Tilt3DCard maxTiltDeg={7} glowColor="rgba(16, 185, 129, 0.18)" className="rounded-xl">
+      <Card className="h-full relative overflow-hidden shadow-xs border border-border/70 hover:border-emerald-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-emerald-500">
         <CardHeader className="p-3.5 pb-1 flex flex-row items-center justify-between space-y-0">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Monthly Inflow
@@ -82,9 +86,11 @@ export function OverviewCards() {
           <span className="text-[10px] text-muted-foreground font-medium">Salary & freelancing</span>
         </CardContent>
       </Card>
+      </Tilt3DCard>
 
       {/* 3. Monthly Expenses */}
-      <Card className="relative overflow-hidden shadow-xs border border-border/70 hover:border-rose-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-rose-500">
+      <Tilt3DCard maxTiltDeg={7} glowColor="rgba(244, 63, 94, 0.18)" className="rounded-xl">
+      <Card className="h-full relative overflow-hidden shadow-xs border border-border/70 hover:border-rose-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-rose-500">
         <CardHeader className="p-3.5 pb-1 flex flex-row items-center justify-between space-y-0">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Monthly Outflow
@@ -100,9 +106,11 @@ export function OverviewCards() {
           <span className="text-[10px] text-muted-foreground font-medium">Living & discretionary</span>
         </CardContent>
       </Card>
+      </Tilt3DCard>
 
       {/* 4. Net Savings & Savings Rate */}
-      <Card className="relative overflow-hidden shadow-xs border border-border/70 hover:border-teal-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-teal-500">
+      <Tilt3DCard maxTiltDeg={7} glowColor="rgba(20, 184, 166, 0.18)" className="rounded-xl">
+      <Card className="h-full relative overflow-hidden shadow-xs border border-border/70 hover:border-teal-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-teal-500">
         <CardHeader className="p-3.5 pb-1 flex flex-row items-center justify-between space-y-0">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Net Savings
@@ -120,9 +128,11 @@ export function OverviewCards() {
           </span>
         </CardContent>
       </Card>
+      </Tilt3DCard>
 
       {/* 5. Net Worth */}
-      <Card className="relative overflow-hidden shadow-xs border border-border/70 hover:border-emerald-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-emerald-500">
+      <Tilt3DCard maxTiltDeg={7} glowColor="rgba(16, 185, 129, 0.18)" className="rounded-xl">
+      <Card className="h-full relative overflow-hidden shadow-xs border border-border/70 hover:border-emerald-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-emerald-500">
         <CardHeader className="p-3.5 pb-1 flex flex-row items-center justify-between space-y-0">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Net Worth
@@ -140,9 +150,11 @@ export function OverviewCards() {
           </span>
         </CardContent>
       </Card>
+      </Tilt3DCard>
 
       {/* 6. Portfolio Value */}
-      <Card className="relative overflow-hidden shadow-xs border border-border/70 hover:border-violet-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-violet-500">
+      <Tilt3DCard maxTiltDeg={7} glowColor="rgba(139, 92, 246, 0.18)" className="rounded-xl">
+      <Card className="h-full relative overflow-hidden shadow-xs border border-border/70 hover:border-violet-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-violet-500">
         <CardHeader className="p-3.5 pb-1 flex flex-row items-center justify-between space-y-0">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Portfolio Value
@@ -160,9 +172,11 @@ export function OverviewCards() {
           </span>
         </CardContent>
       </Card>
+      </Tilt3DCard>
 
       {/* 7. Upcoming Bills */}
-      <Card className="relative overflow-hidden shadow-xs border border-border/70 hover:border-amber-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-amber-500">
+      <Tilt3DCard maxTiltDeg={7} glowColor="rgba(245, 158, 11, 0.18)" className="rounded-xl">
+      <Card className="h-full relative overflow-hidden shadow-xs border border-border/70 hover:border-amber-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-amber-500">
         <CardHeader className="p-3.5 pb-1 flex flex-row items-center justify-between space-y-0">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Upcoming Bills
@@ -180,6 +194,7 @@ export function OverviewCards() {
           </span>
         </CardContent>
       </Card>
+      </Tilt3DCard>
     </div>
   );
 }

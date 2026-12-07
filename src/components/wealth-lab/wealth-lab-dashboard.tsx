@@ -28,6 +28,7 @@ import {
   Legend,
 } from 'recharts';
 import { useFinwiseData } from '@/hooks/use-finwise-data';
+import { Tilt3DCard } from '@/components/ui/tilt-3d-card';
 import {
   runMonteCarloFireSimulation,
   compareIndianTaxRegimes,
@@ -137,7 +138,8 @@ export function WealthLabDashboard() {
       <TabsContent value="fire" className="space-y-6">
         {/* Top Milestone KPIs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="border border-border/70">
+          <Tilt3DCard maxTiltDeg={7} glowColor="rgba(16, 185, 129, 0.18)" className="rounded-xl">
+          <Card className="h-full border border-border/70">
             <CardHeader className="p-4 pb-1">
               <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
                 FIRE Success Probability
@@ -161,8 +163,10 @@ export function WealthLabDashboard() {
               </p>
             </CardContent>
           </Card>
+          </Tilt3DCard>
 
-          <Card className="border border-border/70">
+          <Tilt3DCard maxTiltDeg={7} glowColor="rgba(56, 189, 248, 0.18)" className="rounded-xl">
+          <Card className="h-full border border-border/70">
             <CardHeader className="p-4 pb-1">
               <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
                 Inflation-Adjusted FIRE Target
@@ -177,8 +181,10 @@ export function WealthLabDashboard() {
               </p>
             </CardContent>
           </Card>
+          </Tilt3DCard>
 
-          <Card className="border border-border/70">
+          <Tilt3DCard maxTiltDeg={7} glowColor="rgba(56, 189, 248, 0.18)" className="rounded-xl">
+          <Card className="h-full border border-border/70">
             <CardHeader className="p-4 pb-1">
               <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
                 Median (P50) Projected Corpus
@@ -193,8 +199,10 @@ export function WealthLabDashboard() {
               </p>
             </CardContent>
           </Card>
+          </Tilt3DCard>
 
-          <Card className="border border-border/70">
+          <Tilt3DCard maxTiltDeg={7} glowColor="rgba(139, 92, 246, 0.18)" className="rounded-xl">
+          <Card className="h-full border border-border/70">
             <CardHeader className="p-4 pb-1">
               <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
                 Coast FIRE Milestone
@@ -218,6 +226,7 @@ export function WealthLabDashboard() {
               </p>
             </CardContent>
           </Card>
+          </Tilt3DCard>
         </div>
 
         {/* Sliders + Fan Chart */}
@@ -553,10 +562,15 @@ export function WealthLabDashboard() {
             {[taxComparison.newRegime, taxComparison.oldRegime].map((reg) => {
               const isWinner = taxComparison.recommendedRegime === reg.regime;
               return (
-                <Card
+                <Tilt3DCard
                   key={reg.regime}
+                  maxTiltDeg={6}
+                  glowColor={isWinner ? 'rgba(16, 185, 129, 0.2)' : 'rgba(148, 163, 184, 0.1)'}
+                  className="rounded-xl"
+                >
+                <Card
                   className={cn(
-                    'border transition-all',
+                    'h-full border transition-all',
                     isWinner
                       ? 'border-emerald-500/60 bg-emerald-500/5 shadow-md'
                       : 'border-border/70 bg-card'
@@ -620,6 +634,7 @@ export function WealthLabDashboard() {
                     </div>
                   </CardContent>
                 </Card>
+                </Tilt3DCard>
               );
             })}
           </div>
@@ -628,3 +643,4 @@ export function WealthLabDashboard() {
     </Tabs>
   );
 }
+

@@ -280,3 +280,4 @@ export function DebtStrategyLab({ debts }: DebtStrategyLabProps) {
     </Card>
   );
 }
+

@@ -5,7 +5,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat&logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38bdf8?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
 [![Firebase](https://img.shields.io/badge/Firebase-v11-orange?style=flat&logo=firebase)](https://firebase.google.com/)
-[![Vitest](https://img.shields.io/badge/Vitest-111%2F111%20Passing-green?style=flat&logo=vitest)](https://vitest.dev/)
+[![Vitest](https://img.shields.io/badge/Vitest-125%2F125%20Passing-green?style=flat&logo=vitest)](https://vitest.dev/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 FinWise AI is a genuinely production-ready, multi-user personal finance platform combining **deterministic financial calculations**, **multimodal AI receipt scanning**, **multi-tenant Firestore data isolation**, and **conversational copilot intelligence**.
@@ -36,6 +36,7 @@ graph TD
         Investments["Portfolio Tracker & Quotes (/investments)"]
         Debts["Debt & EMI Amortization (/debts)"]
         Simulator["What-If Scenario Simulator (/simulator)"]
+        WealthLab["Monte Carlo FIRE & Tax Lab (/wealth-lab)"]
         Copilot["AI Financial Copilot 2.0 (/assistant)"]
         Reports["Monthly & Yearly Audits (/reports)"]
         Settings["Profile, Security & Data Erasure (/settings)"]
@@ -147,6 +148,22 @@ FinWise AI provides an end-to-end receipt scanning workflow:
 
 ---
 
+## 🚀 Standout Intelligence & 3D UX Features
+
+1. **Natural-Language Quick-Log & `⌘K` Command Entry (`nl-transaction-parser.ts`):**
+   - Zero-latency deterministic entity extractor converting phrases like `"Paid ₹480 to Swiggy via UPI yesterday"` or `"Salary credited 1.2L net banking"` into structured ledger entries with confidence scoring.
+2. **Multi-Loan Debt Avalanche vs. Snowball Optimizer (`debt-strategy.ts`):**
+   - Month-by-month multi-loan amortization engine with automatic EMI rollover comparing Baseline vs. Snowball vs. Avalanche strategies, payoff sequence, and interest saved.
+3. **Wealth & Tax Intelligence Lab (`/wealth-lab`, `wealth-lab.ts`):**
+   - **Monte Carlo FIRE Simulator:** Deterministic-seeded stochastic market simulation (P10 / P50 / P90 wealth cones, Lean / Standard / Fat / Coast FIRE milestones, inflation-adjusted success probability).
+   - **FY 2025–26 Indian Tax Regime Optimizer:** Side-by-side Old vs. New Regime calculator (Section 87A rebate + marginal relief, 80C, 80D, 80CCD(1B), HRA, Section 24(b), 4% cess).
+4. **Behavioral Spend DNA (`spend-dna.ts`):**
+   - Weekday vs. weekend burn multiplier, `< ₹500` micro-spend impulse index, convenience/delivery share, and 10-year compounded SIP opportunity cost (12% p.a.).
+5. **Interactive 3D UI/UX:**
+   - 60fps HTML5 Canvas 3D financial constellation globe (`Scene3DGlobe`), double-sided flip-3D metallic Obsidian Wealth Pass (`WealthCard3D`), 3D perspective tilt cards (`Tilt3DCard`), and gyroscopic 3D orbital Health Score rings (`prefers-reduced-motion` aware).
+
+---
+
 ## 📊 Deterministic Math vs AI Explanations vs User Data
 
 FinWise AI draws a strict epistemic boundary between verified mathematics and AI generation:
@@ -246,7 +263,7 @@ npm run start
 ```
 
 **Results:**
-- **Vitest:** 9 test suites, **111 / 111 tests passing** (100% green).
+- **Vitest:** 10 test suites, **125 / 125 tests passing** (100% green).
 - **TypeScript:** `tsc --noEmit` exited with code 0 (0 errors).
-- **ESLint:** 0 errors.
-- **Production Build:** Next.js static pages generated cleanly for all 17 routes.
+- **ESLint:** 0 errors, 0 warnings.
+- **Production Build:** `next build` passes strict TypeScript & ESLint validation and generates static pages cleanly for all 19 routes.

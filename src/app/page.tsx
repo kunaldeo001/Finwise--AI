@@ -18,8 +18,10 @@ import { SmartOnboardingDialog } from '@/components/onboarding/smart-onboarding-
 import { useFinwiseData } from '@/hooks/use-finwise-data';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sparkles, PlusCircle, Calendar } from 'lucide-react';
+import { Sparkles, PlusCircle, Calendar, ScanLine, FlaskConical, CreditCard, Wand2, Fingerprint } from 'lucide-react';
 import Link from 'next/link';
+import { WealthCard3D } from '@/components/dashboard/wealth-card-3d';
+import { Tilt3DCard } from '@/components/ui/tilt-3d-card';
 
 export default function DashboardPage() {
   const { totals, healthScore, alerts, isDemo } = useFinwiseData();
@@ -86,7 +88,74 @@ export default function DashboardPage() {
       </div>
 
       {/* High-level KPIs (1 to 6 & 8) */}
-      <OverviewCards />
+      <div className="animate-fade-up-3d">
+        <OverviewCards />
+      </div>
+
+      {/* 3D Interactive Wealth Pass + Intelligence Quick Launch */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch animate-fade-up-3d">
+        <div className="lg:col-span-5">
+          <WealthCard3D />
+        </div>
+        <Tilt3DCard maxTiltDeg={5} glowColor="rgba(56, 189, 248, 0.14)" className="lg:col-span-7 rounded-2xl">
+          <div className="h-full rounded-2xl border border-border/70 bg-card/80 backdrop-blur-sm p-5 flex flex-col justify-between gap-4 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Sparkles className="size-4 text-emerald-400" />
+                  FinWise Intelligence Studio
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Jump directly into deterministic simulation engines, multimodal OCR, or behavioral analytics.
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <Link
+                href="/transactions"
+                className="group rounded-xl border border-border/70 bg-muted/30 hover:bg-emerald-500/10 hover:border-emerald-500/40 p-3 transition-all duration-200"
+              >
+                <Wand2 className="size-4 text-emerald-400 mb-1.5 group-hover:scale-110 transition-transform" />
+                <div className="text-xs font-semibold text-foreground">NL Quick Log</div>
+                <div className="text-[10px] text-muted-foreground">Type &amp; parse live</div>
+              </Link>
+              <Link
+                href="/receipts"
+                className="group rounded-xl border border-border/70 bg-muted/30 hover:bg-sky-500/10 hover:border-sky-500/40 p-3 transition-all duration-200"
+              >
+                <ScanLine className="size-4 text-sky-400 mb-1.5 group-hover:scale-110 transition-transform" />
+                <div className="text-xs font-semibold text-foreground">Scan Receipt</div>
+                <div className="text-[10px] text-muted-foreground">Gemini OCR pipeline</div>
+              </Link>
+              <Link
+                href="/wealth-lab"
+                className="group rounded-xl border border-border/70 bg-muted/30 hover:bg-violet-500/10 hover:border-violet-500/40 p-3 transition-all duration-200"
+              >
+                <FlaskConical className="size-4 text-violet-400 mb-1.5 group-hover:scale-110 transition-transform" />
+                <div className="text-xs font-semibold text-foreground">FIRE &amp; Tax Lab</div>
+                <div className="text-[10px] text-muted-foreground">Monte Carlo &amp; FY26</div>
+              </Link>
+              <Link
+                href="/debts"
+                className="group rounded-xl border border-border/70 bg-muted/30 hover:bg-amber-500/10 hover:border-amber-500/40 p-3 transition-all duration-200"
+              >
+                <CreditCard className="size-4 text-amber-400 mb-1.5 group-hover:scale-110 transition-transform" />
+                <div className="text-xs font-semibold text-foreground">Debt Optimizer</div>
+                <div className="text-[10px] text-muted-foreground">Avalanche vs Snowball</div>
+              </Link>
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/50">
+              <span className="flex items-center gap-1.5">
+                <Fingerprint className="size-3.5 text-violet-400" />
+                Tip: Click the 3D card on the left to flip &amp; inspect Assets vs. Liabilities.
+              </span>
+              <Link href="/analytics" className="text-emerald-400 hover:underline font-medium shrink-0">
+                Spend DNA →
+              </Link>
+            </div>
+          </div>
+        </Tilt3DCard>
+      </div>
 
       {/* 4. AI Financial Insight Engine (Proactive Surveillance) */}
       <ProactiveInsightsCard />

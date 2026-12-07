@@ -135,10 +135,26 @@ export function FinancialHealthScoreCard({ score }: FinancialHealthScoreCardProp
       <CardContent className="pt-5 space-y-5">
         {/* Prominent Circular / Ring Visualization + Composite Narrative */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center bg-secondary/30 rounded-xl p-4 sm:p-5 border border-border/60">
-          {/* Radial Ring Gauge */}
+          {/* Radial Ring Gauge with 3D Gyroscopic Orbital Halos */}
           <div className="md:col-span-4 flex flex-col items-center justify-center relative">
-            <div className="relative size-36 flex items-center justify-center">
-              <svg className="size-full -rotate-90" viewBox="0 0 120 120">
+            <div className="relative size-40 flex items-center justify-center perspective-1000">
+              {/* Outer 3D Orbiting Ring 1 */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-1 rounded-full border border-emerald-400/25 preserve-3d animate-orbit-3d-slow"
+              >
+                <span className="absolute -top-1 left-1/2 size-2 -translate-x-1/2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.9)]" />
+              </div>
+
+              {/* Inner 3D Orbiting Ring 2 */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-3 rounded-full border border-sky-400/20 preserve-3d animate-orbit-3d-reverse"
+              >
+                <span className="absolute -bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)]" />
+              </div>
+
+              <svg className="relative z-10 size-36 -rotate-90 drop-shadow-[0_0_14px_rgba(16,185,129,0.22)]" viewBox="0 0 120 120">
                 {/* Background track circle */}
                 <circle
                   cx="60"
@@ -161,7 +177,7 @@ export function FinancialHealthScoreCard({ score }: FinancialHealthScoreCardProp
               </svg>
 
               {/* Centered Score */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center">
                 <span className="text-3xl font-extrabold tracking-tight text-foreground font-sans tabular-nums">
                   {score.overallScore}
                 </span>

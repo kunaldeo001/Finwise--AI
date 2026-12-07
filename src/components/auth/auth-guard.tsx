@@ -20,6 +20,8 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { AuthDialog } from '@/components/auth/auth-dialog';
+import { Scene3DGlobe } from '@/components/ui/scene-3d-globe';
+import { Tilt3DCard } from '@/components/ui/tilt-3d-card';
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -59,11 +61,16 @@ export function AuthGuard({ children }: AuthGuardProps) {
   };
 
   return (
-    <div className="min-h-[85vh] flex flex-col items-center justify-center px-4 py-8">
-      <div className="w-full max-w-4xl space-y-10 text-center">
+    <div className="relative min-h-[85vh] flex flex-col items-center justify-center px-4 py-8 overflow-hidden">
+      {/* Interactive 3D Financial Constellation Globe */}
+      <div className="pointer-events-none absolute inset-x-0 -top-10 flex justify-center opacity-80">
+        <Scene3DGlobe className="h-[420px] w-[420px] sm:h-[520px] sm:w-[520px]" />
+      </div>
+
+      <div className="relative z-10 w-full max-w-4xl space-y-10 text-center animate-fade-up-3d">
         {/* Top Badge */}
-        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-400">
-          <Sparkles className="size-3.5" />
+        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 backdrop-blur-md px-3.5 py-1 text-xs font-semibold text-emerald-400 shadow-lg shadow-emerald-950/30">
+          <Sparkles className="size-3.5 animate-pulse" />
           <span>FinWise AI 2.0 • Autonomous Financial Intelligence</span>
         </div>
 
@@ -109,37 +116,43 @@ export function AuthGuard({ children }: AuthGuardProps) {
           </Button>
         </div>
 
-        {/* Value Prop Feature Grid */}
+        {/* Value Prop Feature Grid with Interactive 3D Perspective Tilt */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-8 text-left">
-          <div className="rounded-xl border border-border/80 bg-card/60 p-5 backdrop-blur-sm space-y-2">
-            <div className="size-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
-              <ScanLine className="size-4" />
+          <Tilt3DCard maxTiltDeg={10} glowColor="rgba(16, 185, 129, 0.22)" className="rounded-xl">
+            <div className="h-full rounded-xl border border-border/80 bg-card/70 p-5 backdrop-blur-md space-y-2 shadow-lg">
+              <div className="size-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+                <ScanLine className="size-4" />
+              </div>
+              <h3 className="text-sm font-bold text-foreground">AI Receipt & Bill Scanner</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Upload photos or invoices. Multimodal OCR extracts merchant, amount, category, and line items with verification review.
+              </p>
             </div>
-            <h3 className="text-sm font-bold text-foreground">AI Receipt & Bill Scanner</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Upload photos or invoices. Multimodal OCR extracts merchant, amount, category, and line items with verification review.
-            </p>
-          </div>
+          </Tilt3DCard>
 
-          <div className="rounded-xl border border-border/80 bg-card/60 p-5 backdrop-blur-sm space-y-2">
-            <div className="size-8 rounded-lg bg-sky-500/15 text-sky-400 flex items-center justify-center">
-              <TrendingUp className="size-4" />
+          <Tilt3DCard maxTiltDeg={10} glowColor="rgba(56, 189, 248, 0.22)" className="rounded-xl">
+            <div className="h-full rounded-xl border border-border/80 bg-card/70 p-5 backdrop-blur-md space-y-2 shadow-lg">
+              <div className="size-9 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center">
+                <TrendingUp className="size-4" />
+              </div>
+              <h3 className="text-sm font-bold text-foreground">Deterministic Financial Engine</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                No hallucinated numbers. Verified math for cash flow runway, Monte Carlo FIRE, debt avalanche, and tax optimization.
+              </p>
             </div>
-            <h3 className="text-sm font-bold text-foreground">Deterministic Financial Engine</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              No hallucinated numbers. Verified math for cash flow runway, emergency buffers, debt amortization, and net worth tracking.
-            </p>
-          </div>
+          </Tilt3DCard>
 
-          <div className="rounded-xl border border-border/80 bg-card/60 p-5 backdrop-blur-sm space-y-2">
-            <div className="size-8 rounded-lg bg-violet-500/15 text-violet-400 flex items-center justify-center">
-              <ShieldCheck className="size-4" />
+          <Tilt3DCard maxTiltDeg={10} glowColor="rgba(139, 92, 246, 0.22)" className="rounded-xl">
+            <div className="h-full rounded-xl border border-border/80 bg-card/70 p-5 backdrop-blur-md space-y-2 shadow-lg">
+              <div className="size-9 rounded-lg bg-violet-500/15 border border-violet-500/30 text-violet-400 flex items-center justify-center">
+                <ShieldCheck className="size-4" />
+              </div>
+              <h3 className="text-sm font-bold text-foreground">Complete Data Isolation</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Every user&apos;s documents are isolated to their Firebase UID. Demo data never touches real user ledgers.
+              </p>
             </div>
-            <h3 className="text-sm font-bold text-foreground">Complete Data Isolation</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Every user&apos;s documents are isolated to their Firebase UID. Demo data never touches real user ledgers.
-            </p>
-          </div>
+          </Tilt3DCard>
         </div>
 
         {/* Feature Checkmarks */}

@@ -260,3 +260,4 @@ export function parseNaturalLanguageTransaction(
     isValid: Boolean(amount !== null && amount > 0 && merchant.length >= 2),
   };
 }
+

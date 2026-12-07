@@ -45,8 +45,8 @@ export function AppSidebar() {
     <>
       <Sidebar variant="sidebar" collapsible="icon">
         <SidebarHeader className="border-b border-sidebar-border px-4 py-3">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="size-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-xs group-hover:bg-emerald-500/25 transition-all">
+          <Link href="/" className="flex items-center gap-2.5 group perspective-1000">
+            <div className="size-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-xs group-hover:bg-emerald-500/25 group-hover:[transform:rotateY(14deg)_rotateX(-10deg)_scale(1.06)] transition-transform duration-300">
               <Activity className="size-4.5" />
             </div>
             <div className="flex flex-col">

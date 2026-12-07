@@ -31,6 +31,7 @@ import {
   ArrowRight,
   LogIn,
   UserPlus,
+  FlaskConical,
 } from 'lucide-react';
 import { AuthDialog } from '@/components/auth/auth-dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -85,15 +86,23 @@ export function TopNavbar() {
           {/* Quick Command Search Trigger */}
           <button
             onClick={openSearch}
-            className="flex items-center gap-2 rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-xs text-muted-foreground hover:border-border hover:bg-muted/60 hover:text-foreground transition-all sm:w-56"
+            className="flex items-center gap-2 rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-xs text-muted-foreground hover:border-emerald-500/40 hover:bg-muted/60 hover:text-foreground transition-all sm:w-64"
           >
             <Search className="size-3.5 text-muted-foreground" />
-            <span className="hidden sm:inline">Search finances...</span>
+            <span className="hidden sm:inline truncate">Search or quick-log (₹480 Swiggy)...</span>
             <span className="sm:hidden">Search</span>
             <kbd className="pointer-events-none ml-auto hidden rounded border border-border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-block">
               ⌘K
             </kbd>
           </button>
+
+          <Link
+            href="/wealth-lab"
+            className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-300 hover:bg-violet-500/20 transition-colors"
+          >
+            <FlaskConical className="size-3" />
+            Wealth &amp; Tax Lab
+          </Link>
         </div>
 
         {/* Center / Demo Mode Pill */}

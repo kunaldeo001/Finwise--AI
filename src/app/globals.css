@@ -140,12 +140,105 @@
   }
 }
 
-/* Micro-interaction & transition utility classes */
+/* Micro-interaction & 3D animation utility classes */
 @layer utilities {
   .transition-fintech {
     transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform;
     transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
     transition-duration: 200ms;
+  }
+
+  .perspective-1000 {
+    perspective: 1000px;
+  }
+
+  .perspective-1200 {
+    perspective: 1200px;
+  }
+
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+
+  .backface-hidden {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .rotate-y-180 {
+    transform: rotateY(180deg);
+  }
+
+  .glass-obsidian {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.015) 100%);
+    backdrop-filter: blur(14px);
+  }
+
+  .animate-float-3d {
+    animation: float3d 6s ease-in-out infinite;
+  }
+
+  .animate-orbit-3d-slow {
+    animation: orbit3dSlow 14s linear infinite;
+  }
+
+  .animate-orbit-3d-reverse {
+    animation: orbit3dReverse 18s linear infinite;
+  }
+
+  .animate-shimmer-sweep {
+    animation: shimmerSweep 4.5s ease-in-out infinite;
+  }
+
+  .animate-fade-up-3d {
+    animation: fadeUp3d 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes float3d {
+  0%, 100% {
+    transform: translateY(0px) rotateX(2deg) rotateY(-2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotateX(-2deg) rotateY(3deg);
+  }
+}
+
+@keyframes orbit3dSlow {
+  0% {
+    transform: rotateX(68deg) rotateY(-18deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(68deg) rotateY(-18deg) rotateZ(360deg);
+  }
+}
+
+@keyframes orbit3dReverse {
+  0% {
+    transform: rotateX(-64deg) rotateY(22deg) rotateZ(360deg);
+  }
+  100% {
+    transform: rotateX(-64deg) rotateY(22deg) rotateZ(0deg);
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  45%, 100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+@keyframes fadeUp3d {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) translateY(14px) rotateX(6deg) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) translateY(0) rotateX(0deg) scale(1);
   }
 }
 
