@@ -1,7 +1,7 @@
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { useMemo } from 'react';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import {
   ArrowUpRight,
   ArrowDownRight,
@@ -16,9 +16,19 @@ import {
 import { useFinwiseData } from '@/hooks/use-finwise-data';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tilt3DCard } from '@/components/ui/tilt-3d-card';
+import { computePeriodMetrics, DashboardPeriod } from '@/lib/finance/period-filter';
 
-export function OverviewCards() {
-  const { totals, isLoading } = useFinwiseData();
+interface OverviewCardsProps {
+  period?: DashboardPeriod;
+}
+
+export function OverviewCards({ period = 'current-month' }: OverviewCardsProps) {
+  const { totals, transactions, isLoading } = useFinwiseData();
+
+  const periodSummary = useMemo(
+    () => computePeriodMetrics(transactions, period),
+    [transactions, period]
+  );
 
   if (isLoading) {
     return (
@@ -32,12 +42,7 @@ export function OverviewCards() {
 
   const {
     totalBalance,
-    currentMonthIncome,
-    currentMonthExpenses,
-    netSavings,
-    savingsRate,
     netWorth,
-    netWorthChange,
     netWorthChangePct,
     currentPortfolioValue,
     portfolioGain,
@@ -45,6 +50,19 @@ export function OverviewCards() {
     upcomingBillsCount,
     upcomingBillsTotal,
   } = totals;
+
+  const displayIncome = period === 'current-month' && periodSummary.inflow === 0
+    ? totals.currentMonthIncome
+    : periodSummary.inflow;
+  const displayExpenses = period === 'current-month' && periodSummary.outflow === 0
+    ? totals.currentMonthExpenses
+    : periodSummary.outflow;
+  const displayNetSavings = Math.max(0, displayIncome - displayExpenses);
+  const displaySavingsRate = displayIncome > 0 ? (displayNetSavings / displayIncome) * 100 : 0;
+  const periodCaption =
+    period === 'current-month'
+      ? `${periodSummary.transactionCount} entries this cycle`
+      : `${periodSummary.label} • ${periodSummary.transactionCount} txns`;
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3.5">
@@ -73,7 +91,7 @@ export function OverviewCards() {
       <Card className="h-full relative overflow-hidden shadow-xs border border-border/70 hover:border-emerald-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-emerald-500">
         <CardHeader className="p-3.5 pb-1 flex flex-row items-center justify-between space-y-0">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Monthly Inflow
+            {period === 'current-month' ? 'Monthly Inflow' : 'Period Inflow'}
           </span>
           <div className="size-6 rounded-md bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:bg-emerald-500/20 transition-colors">
             <ArrowUpRight className="size-3.5" />
@@ -81,9 +99,9 @@ export function OverviewCards() {
         </CardHeader>
         <CardContent className="p-3.5 pt-1">
           <div className="text-xl font-bold tracking-tight text-emerald-400 font-sans tabular-nums">
-            +₹{currentMonthIncome.toLocaleString('en-IN')}
+            +₹{displayIncome.toLocaleString('en-IN')}
           </div>
-          <span className="text-[10px] text-muted-foreground font-medium">Salary & freelancing</span>
+          <span className="text-[10px] text-muted-foreground font-medium">{periodCaption}</span>
         </CardContent>
       </Card>
       </Tilt3DCard>
@@ -93,7 +111,7 @@ export function OverviewCards() {
       <Card className="h-full relative overflow-hidden shadow-xs border border-border/70 hover:border-rose-500/40 hover:shadow-md transition-all duration-200 group before:absolute before:top-0 before:left-0 before:right-0 before:h-[2px] before:bg-rose-500">
         <CardHeader className="p-3.5 pb-1 flex flex-row items-center justify-between space-y-0">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Monthly Outflow
+            {period === 'current-month' ? 'Monthly Outflow' : 'Period Outflow'}
           </span>
           <div className="size-6 rounded-md bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 group-hover:bg-rose-500/20 transition-colors">
             <Wallet className="size-3.5" />
@@ -101,9 +119,9 @@ export function OverviewCards() {
         </CardHeader>
         <CardContent className="p-3.5 pt-1">
           <div className="text-xl font-bold tracking-tight text-rose-400 font-sans tabular-nums">
-            -₹{currentMonthExpenses.toLocaleString('en-IN')}
+            -₹{displayExpenses.toLocaleString('en-IN')}
           </div>
-          <span className="text-[10px] text-muted-foreground font-medium">Living & discretionary</span>
+          <span className="text-[10px] text-muted-foreground font-medium">{periodSummary.label}</span>
         </CardContent>
       </Card>
       </Tilt3DCard>
@@ -121,10 +139,10 @@ export function OverviewCards() {
         </CardHeader>
         <CardContent className="p-3.5 pt-1">
           <div className="text-xl font-bold tracking-tight text-teal-400 font-sans tabular-nums">
-            ₹{netSavings.toLocaleString('en-IN')}
+            ₹{displayNetSavings.toLocaleString('en-IN')}
           </div>
           <span className="text-[10px] font-semibold text-emerald-400">
-            {savingsRate.toFixed(1)}% savings rate
+            {displaySavingsRate.toFixed(1)}% savings rate
           </span>
         </CardContent>
       </Card>

@@ -63,6 +63,7 @@ import { addInvestment, updateInvestment, deleteInvestment } from '@/lib/finance
 import { getMarketFeedStatus, fetchQuoteCached } from '@/lib/finance/market-data';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { Tilt3DCard } from '@/components/ui/tilt-3d-card';
 
 const ASSET_TYPES: Array<{ value: AssetType; label: string }> = [
   { value: 'stocks', label: 'Stocks / Equities' },
@@ -113,19 +114,46 @@ export function InvestmentsManager() {
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<string>('Just now');
+  const [quoteOverrides, setQuoteOverrides] = useState<Record<string, number>>({});
   const feedStatus = getMarketFeedStatus();
 
   const handleRefreshPrices = async () => {
     setIsRefreshing(true);
     try {
-      const symbolsToRefresh = finwise.investments.map((i) => i.symbol).filter(Boolean);
-      for (const sym of symbolsToRefresh) {
-        await fetchQuoteCached(sym, true);
+      const nextOverrides: Record<string, number> = { ...quoteOverrides };
+      let updatedCount = 0;
+
+      for (const inv of finwise.investments) {
+        if (!inv.symbol) continue;
+        const quote = await fetchQuoteCached(inv.symbol, true);
+        if (quote && typeof quote.price === 'number' && quote.price > 0) {
+          const newPrice = Math.round(quote.price * 100) / 100;
+          nextOverrides[inv.symbol.toUpperCase()] = newPrice;
+          updatedCount++;
+
+          if (finwise.firestore && finwise.user?.uid) {
+            const newCurrentValue = Math.round(inv.quantity * newPrice);
+            const newReturnAmount = newCurrentValue - inv.investedAmount;
+            const newReturnPct =
+              inv.investedAmount > 0
+                ? parseFloat(((newReturnAmount / inv.investedAmount) * 100).toFixed(2))
+                : 0;
+            await updateInvestment(finwise.firestore, finwise.user.uid, inv.id, {
+              currentPrice: newPrice,
+              currentValue: newCurrentValue,
+              returnAmount: newReturnAmount,
+              returnPercentage: newReturnPct,
+              lastUpdated: new Date().toISOString(),
+            });
+          }
+        }
       }
+
+      setQuoteOverrides(nextOverrides);
       setLastRefreshed(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
       toast({
         title: 'Market Prices Refreshed',
-        description: `Quotes synced via ${feedStatus.providerName}. (${feedStatus.isLive ? 'Live API Feed' : 'Simulated Feed'})`,
+        description: `Applied ${updatedCount} quotes via ${feedStatus.providerName}. (${feedStatus.isLive ? 'Live API Feed' : 'Simulated Feed'})`,
       });
     } catch {
       toast({
@@ -234,22 +262,37 @@ export function InvestmentsManager() {
     }
   };
 
+  // Apply any refreshed quote overrides smoothly (especially in Demo Mode)
+  const effectiveInvestments = finwise.investments.map((inv) => {
+    const overridePrice = inv.symbol ? quoteOverrides[inv.symbol.toUpperCase()] : undefined;
+    if (overridePrice && overridePrice > 0) {
+      const currentValue = Math.round(inv.quantity * overridePrice);
+      const returnAmount = currentValue - inv.investedAmount;
+      const returnPercentage =
+        inv.investedAmount > 0
+          ? parseFloat(((returnAmount / inv.investedAmount) * 100).toFixed(2))
+          : 0;
+      return { ...inv, currentPrice: overridePrice, currentValue, returnAmount, returnPercentage };
+    }
+    return inv;
+  });
+
   // Portfolio calculations
-  const totalInvested = finwise.investments.reduce((s, i) => s + (i.investedAmount || 0), 0);
-  const currentValue = finwise.investments.reduce((s, i) => s + (i.currentValue || 0), 0);
+  const totalInvested = effectiveInvestments.reduce((s, i) => s + (i.investedAmount || 0), 0);
+  const currentValue = effectiveInvestments.reduce((s, i) => s + (i.currentValue || 0), 0);
   const totalGain = currentValue - totalInvested;
   const returnRate = totalInvested > 0 ? (totalGain / totalInvested) * 100 : 0;
 
   // Chart: Allocation data
   const allocationMap: Record<string, number> = {};
-  finwise.investments.forEach((inv) => {
+  effectiveInvestments.forEach((inv) => {
     const key = inv.assetType.toUpperCase();
     allocationMap[key] = (allocationMap[key] || 0) + inv.currentValue;
   });
   const pieData = Object.entries(allocationMap).map(([name, value]) => ({ name, value }));
 
   // Chart: Performance by asset
-  const barData = finwise.investments.map((inv) => ({
+  const barData = effectiveInvestments.map((inv) => ({
     name: inv.symbol,
     invested: inv.investedAmount,
     current: inv.currentValue,
@@ -301,7 +344,8 @@ export function InvestmentsManager() {
 
       {/* Overview KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="relative overflow-hidden shadow-sm border border-border/70 hover:border-border transition-all duration-200">
+        <Tilt3DCard maxTiltDeg={6} glowColor="rgba(148, 163, 184, 0.14)" className="rounded-xl">
+        <Card className="h-full relative overflow-hidden shadow-sm border border-border/70 hover:border-border transition-all duration-200">
           <div className="h-0.5 w-full bg-slate-500/40" />
           <CardHeader className="p-4 pb-1">
             <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Total Invested</span>
@@ -310,11 +354,13 @@ export function InvestmentsManager() {
             <div className="text-2xl font-bold text-foreground tabular-nums">
               ₹{totalInvested.toLocaleString('en-IN')}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">{finwise.investments.length} active holdings</p>
+            <p className="text-xs text-muted-foreground mt-1">{effectiveInvestments.length} active holdings</p>
           </CardContent>
         </Card>
+        </Tilt3DCard>
 
-        <Card className="relative overflow-hidden shadow-sm border border-border/70 hover:border-emerald-500/30 transition-all duration-200">
+        <Tilt3DCard maxTiltDeg={6} glowColor="rgba(16, 185, 129, 0.16)" className="rounded-xl">
+        <Card className="h-full relative overflow-hidden shadow-sm border border-border/70 hover:border-emerald-500/30 transition-all duration-200">
           <div className="h-0.5 w-full bg-emerald-500/60" />
           <CardHeader className="p-4 pb-1">
             <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Current Valuation</span>
@@ -326,8 +372,10 @@ export function InvestmentsManager() {
             <p className="text-xs text-muted-foreground mt-1">Live market value</p>
           </CardContent>
         </Card>
+        </Tilt3DCard>
 
-        <Card className="relative overflow-hidden shadow-sm border border-border/70 hover:border-emerald-500/30 transition-all duration-200">
+        <Tilt3DCard maxTiltDeg={6} glowColor={totalGain >= 0 ? 'rgba(16, 185, 129, 0.18)' : 'rgba(244, 63, 94, 0.18)'} className="rounded-xl">
+        <Card className="h-full relative overflow-hidden shadow-sm border border-border/70 hover:border-emerald-500/30 transition-all duration-200">
           <div className={cn("h-0.5 w-full", totalGain >= 0 ? "bg-emerald-500/60" : "bg-rose-500/60")} />
           <CardHeader className="p-4 pb-1">
             <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Total Returns</span>
@@ -346,8 +394,10 @@ export function InvestmentsManager() {
             </p>
           </CardContent>
         </Card>
+        </Tilt3DCard>
 
-        <Card className="relative overflow-hidden shadow-sm border border-border/70 hover:border-emerald-500/30 transition-all duration-200">
+        <Tilt3DCard maxTiltDeg={6} glowColor={returnRate >= 0 ? 'rgba(16, 185, 129, 0.18)' : 'rgba(244, 63, 94, 0.18)'} className="rounded-xl">
+        <Card className="h-full relative overflow-hidden shadow-sm border border-border/70 hover:border-emerald-500/30 transition-all duration-200">
           <div className={cn("h-0.5 w-full", returnRate >= 0 ? "bg-emerald-500/60" : "bg-rose-500/60")} />
           <CardHeader className="p-4 pb-1">
             <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Overall ROI</span>
@@ -363,6 +413,7 @@ export function InvestmentsManager() {
             <p className="text-xs text-muted-foreground mt-1">Portfolio percentage return</p>
           </CardContent>
         </Card>
+        </Tilt3DCard>
       </div>
 
       {/* Charts Row */}
@@ -468,14 +519,14 @@ export function InvestmentsManager() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {finwise.investments.length === 0 ? (
+              {effectiveInvestments.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-xs text-muted-foreground">
                     No investment assets logged. Click &quot;Add Asset&quot; to begin tracking your portfolio.
                   </TableCell>
                 </TableRow>
               ) : (
-                finwise.investments.map((inv) => {
+                effectiveInvestments.map((inv) => {
                   const gain = inv.currentValue - inv.investedAmount;
                   const gainPct = inv.investedAmount > 0 ? (gain / inv.investedAmount) * 100 : 0;
                   const isPositive = gain >= 0;

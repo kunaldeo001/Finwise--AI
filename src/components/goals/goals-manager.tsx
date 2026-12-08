@@ -46,6 +46,7 @@ import { calculateGoalMetrics } from '@/lib/finance/calculations';
 import { addGoal, updateGoal, deleteGoal } from '@/lib/finance/firestore-service';
 import { useToast } from '@/hooks/use-toast';
 import { GoalForm } from './goal-form';
+import { Tilt3DCard } from '@/components/ui/tilt-3d-card';
 
 const GOAL_CATEGORIES: FinancialGoal['category'][] = [
   'Emergency Fund',
@@ -76,6 +77,7 @@ export function GoalsManager() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isAiPlanOpen, setIsAiPlanOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<FinancialGoal | null>(null);
+  const [demoGoalBoosts, setDemoGoalBoosts] = useState<Record<string, number>>({});
 
   const [formData, setFormData] = useState({
     name: '',
@@ -169,6 +171,10 @@ export function GoalsManager() {
   const handleContribute = async (goal: FinancialGoal, deltaAmount: number) => {
     const newAmount = goal.currentAmount + deltaAmount;
     if (!finwise.firestore || !finwise.user?.uid) {
+      setDemoGoalBoosts((prev) => ({
+        ...prev,
+        [goal.id]: (prev[goal.id] || 0) + deltaAmount,
+      }));
       toast({ title: 'Simulated Contribution', description: `Added ₹${deltaAmount.toLocaleString('en-IN')} to ${goal.name}.` });
       return;
     }
@@ -230,12 +236,22 @@ export function GoalsManager() {
 
       {/* Goals Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {finwise.goals.map((goal) => {
+        {finwise.goals.map((rawGoal) => {
+          const boost = demoGoalBoosts[rawGoal.id] || 0;
+          const goal: FinancialGoal =
+            boost > 0
+              ? {
+                  ...rawGoal,
+                  currentAmount: rawGoal.currentAmount + boost,
+                  status: rawGoal.currentAmount + boost >= rawGoal.targetAmount ? 'completed' : rawGoal.status,
+                }
+              : rawGoal;
           const metrics = calculateGoalMetrics(goal);
           const IconComp = categoryIconMap[goal.category] || Target;
 
           return (
-            <Card key={goal.id} className="relative overflow-hidden shadow-sm border border-border/70 hover:border-purple-500/30 transition-all duration-200 flex flex-col justify-between">
+            <Tilt3DCard key={goal.id} maxTiltDeg={6} glowColor="rgba(139, 92, 246, 0.16)" className="rounded-xl">
+            <Card className="h-full relative overflow-hidden shadow-sm border border-border/70 hover:border-purple-500/30 transition-all duration-200 flex flex-col justify-between">
               <div className="h-0.5 w-full bg-gradient-to-r from-purple-500/60 to-emerald-500/60" />
               <CardHeader className="p-4 pb-2">
                 <div className="flex items-start justify-between">
@@ -351,6 +367,7 @@ export function GoalsManager() {
                 </span>
               </CardFooter>
             </Card>
+            </Tilt3DCard>
           );
         })}
       </div>

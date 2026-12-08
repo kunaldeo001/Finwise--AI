@@ -12,11 +12,17 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Sparkles, ArrowRight, CheckCircle2, ShieldCheck, Wallet } from 'lucide-react';
+import { Sparkles, ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { useFinwiseData } from '@/hooks/use-finwise-data';
+import { addBudget, addGoal, addTransaction } from '@/lib/finance/firestore-service';
+import { useToast } from '@/hooks/use-toast';
 
 export function SmartOnboardingDialog() {
+  const finwise = useFinwiseData();
+  const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState(1);
+  const [isSaving, setIsSaving] = useState(false);
 
   const [income, setIncome] = useState('85000');
   const [expenses, setExpenses] = useState('48000');
@@ -24,18 +30,90 @@ export function SmartOnboardingDialog() {
   const [primaryGoal, setPrimaryGoal] = useState('Emergency Fund');
 
   useEffect(() => {
+    if (finwise.isLoading) return;
+    // Auto-open onboarding only for freshly authenticated users with an empty ledger
+    if (!finwise.isAuthenticated || finwise.transactions.length > 0) return;
     const hasSeen = localStorage.getItem('finwise_onboarding_seen');
     if (!hasSeen) {
       setIsOpen(true);
     }
-  }, []);
+  }, [finwise.isLoading, finwise.isAuthenticated, finwise.transactions.length]);
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
+    setIsSaving(true);
     localStorage.setItem('finwise_onboarding_seen', 'true');
     localStorage.setItem(
       'finwise_user_profile_quick',
       JSON.stringify({ income, expenses, liquidSavings, primaryGoal })
     );
+
+    if (finwise.isAuthenticated && finwise.firestore && finwise.user?.uid) {
+      try {
+        const monthlyIncome = Math.max(0, Number(income) || 0);
+        const monthlyExpenses = Math.max(0, Number(expenses) || 0);
+        const currentSaved = Math.max(0, Number(liquidSavings) || 0);
+        const todayStr = new Date().toISOString().substring(0, 10);
+
+        if (monthlyIncome > 0) {
+          await addTransaction(finwise.firestore, finwise.user.uid, {
+            date: todayStr,
+            amount: monthlyIncome,
+            type: 'income',
+            category: 'Salary',
+            merchant: 'Monthly Income Baseline',
+            description: 'Initialized during Smart Onboarding',
+            paymentMethod: 'Net Banking',
+            isRecurring: true,
+          });
+        }
+
+        if (monthlyExpenses > 0) {
+          await addBudget(finwise.firestore, finwise.user.uid, {
+            category: 'Food & Dining',
+            limit: Math.round(monthlyExpenses * 0.25),
+            period: 'monthly',
+            alertThresholdPercent: 80,
+          });
+        }
+
+        const targetDate = new Date();
+        targetDate.setFullYear(targetDate.getFullYear() + 1);
+        const goalCategory =
+          primaryGoal === 'Emergency Fund'
+            ? 'Emergency Fund'
+            : primaryGoal === 'Retirement / FIRE'
+            ? 'Retirement'
+            : primaryGoal === 'Home Downpayment'
+            ? 'House'
+            : primaryGoal === 'Higher Education'
+            ? 'Education'
+            : 'Investment';
+
+        await addGoal(finwise.firestore, finwise.user.uid, {
+          name: primaryGoal,
+          targetAmount: Math.max(currentSaved + 150000, Math.round(monthlyExpenses * 6) || 300000),
+          currentAmount: currentSaved,
+          targetDate: targetDate.toISOString().substring(0, 10),
+          monthlyContribution: Math.max(5000, Math.round(Math.max(0, monthlyIncome - monthlyExpenses) * 0.4)),
+          category: goalCategory,
+          status: 'active',
+          priority: 'high',
+        });
+
+        toast({
+          title: 'Workspace Initialized',
+          description: `Seeded your ${primaryGoal} goal and starter budget from onboarding.`,
+        });
+      } catch (err: any) {
+        toast({
+          variant: 'destructive',
+          title: 'Onboarding Seed Warning',
+          description: err?.message || 'Profile saved locally.',
+        });
+      }
+    }
+
+    setIsSaving(false);
     setIsOpen(false);
   };
 
@@ -143,8 +221,8 @@ export function SmartOnboardingDialog() {
                 Next <ArrowRight className="size-3" />
               </Button>
             ) : (
-              <Button size="sm" onClick={handleFinish} className="text-xs h-8 gap-1 bg-accent text-accent-foreground">
-                <CheckCircle2 className="size-3" /> Start Exploring
+              <Button size="sm" onClick={handleFinish} disabled={isSaving} className="text-xs h-8 gap-1 bg-accent text-accent-foreground">
+                <CheckCircle2 className="size-3" /> {isSaving ? 'Initializing...' : 'Initialize Workspace'}
               </Button>
             )}
           </div>

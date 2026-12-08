@@ -6,6 +6,7 @@ import {
   compareIndianTaxRegimes,
 } from '@/lib/finance/wealth-lab';
 import { analyzeBehavioralSpendDna } from '@/lib/finance/spend-dna';
+import { computePeriodMetrics } from '@/lib/finance/period-filter';
 import { DebtItem, Transaction } from '@/lib/types/finance';
 
 describe('Natural Language Transaction Parser', () => {
@@ -234,5 +235,56 @@ describe('Behavioral Spend DNA Engine', () => {
     const dna = analyzeBehavioralSpendDna([]);
     expect(dna.microSpendCount).toBe(0);
     expect(dna.topMerchant).toBeNull();
+  });
+});
+
+describe('Dashboard Period Filter Engine', () => {
+  const ref = new Date('2026-09-28T10:00:00Z');
+  const txs: Transaction[] = [
+    {
+      id: 'p1',
+      userId: 'u1',
+      date: '2026-09-20',
+      amount: 100000,
+      type: 'income',
+      category: 'Salary',
+      merchant: 'Employer',
+      createdAt: '2026-09-20T00:00:00Z',
+    },
+    {
+      id: 'p2',
+      userId: 'u1',
+      date: '2026-09-18',
+      amount: 20000,
+      type: 'expense',
+      category: 'Food & Dining',
+      merchant: 'Groceries',
+      createdAt: '2026-09-18T00:00:00Z',
+    },
+    {
+      id: 'p3',
+      userId: 'u1',
+      date: '2026-07-15',
+      amount: 15000,
+      type: 'expense',
+      category: 'Shopping',
+      merchant: 'Flipkart',
+      createdAt: '2026-07-15T00:00:00Z',
+    },
+  ];
+
+  it('computes current-month inflow, outflow, savings rate, and transaction count', () => {
+    const summary = computePeriodMetrics(txs, 'current-month', ref);
+    expect(summary.inflow).toBe(100000);
+    expect(summary.outflow).toBe(20000);
+    expect(summary.netSavings).toBe(80000);
+    expect(summary.savingsRate).toBe(80);
+    expect(summary.transactionCount).toBe(2);
+  });
+
+  it('includes 90-day transactions when last-90 is selected', () => {
+    const summary = computePeriodMetrics(txs, 'last-90', ref);
+    expect(summary.outflow).toBe(35000);
+    expect(summary.transactionCount).toBe(3);
   });
 });

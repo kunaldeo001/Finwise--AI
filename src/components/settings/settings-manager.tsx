@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,7 +44,12 @@ import { seedUserDemoData, clearUserData } from '@/lib/finance/firestore-service
 import { useToast } from '@/hooks/use-toast';
 import { useFinwiseData } from '@/hooks/use-finwise-data';
 import { useDemoMode } from '@/context/demo-mode-context';
-import { exportFullUserDataJSON, exportFinancialSnapshotJSON } from '@/lib/finance/export';
+import {
+  exportFullUserDataJSON,
+  exportFinancialSnapshotJSON,
+  exportInvestmentsCSV,
+  exportGoalsCSV,
+} from '@/lib/finance/export';
 import { logAuditEvent } from '@/lib/finance/audit-trail';
 import {
   Dialog,
@@ -86,7 +91,7 @@ export function SettingsManager() {
   const [confirmDeleteAccountKeyword, setConfirmDeleteAccountKeyword] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Alert preferences state
+  // Alert preferences state (persisted per user/demo in localStorage)
   const [alertPrefs, setAlertPrefs] = useState({
     budgetAlert: true,
     unusualSpending: true,
@@ -94,6 +99,34 @@ export function SettingsManager() {
     recurringPayment: true,
     weeklyDigest: false,
   });
+
+  const alertPrefsStorageKey = `finwise_alert_prefs_${user?.uid || 'demo'}`;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const saved = localStorage.getItem(alertPrefsStorageKey);
+      if (saved) {
+        setAlertPrefs((prev) => ({ ...prev, ...JSON.parse(saved) }));
+      }
+    } catch {}
+  }, [alertPrefsStorageKey]);
+
+  const updateAlertPref = (key: keyof typeof alertPrefs, value: boolean) => {
+    setAlertPrefs((prev) => {
+      const next = { ...prev, [key]: value };
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(alertPrefsStorageKey, JSON.stringify(next));
+        } catch {}
+      }
+      return next;
+    });
+    toast({
+      title: 'Preference Saved',
+      description: 'Notification rule updated for this workspace.',
+    });
+  };
 
   const isAuthenticated = Boolean(user && !user.isAnonymous);
   const newPassStrength = evaluatePasswordStrength(newPass);
@@ -537,6 +570,30 @@ export function SettingsManager() {
                 <FileJson className="size-3.5" />
                 Export Financial Snapshot (.JSON)
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  exportInvestmentsCSV(finwise.investments);
+                  toast({ title: 'Portfolio Exported', description: `Exported ${finwise.investments.length} holdings to CSV.` });
+                }}
+                className="h-8 text-xs gap-1.5 border-border/80"
+              >
+                <Download className="size-3.5" />
+                Portfolio (.CSV)
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  exportGoalsCSV(finwise.goalOptimizedList);
+                  toast({ title: 'Goals Exported', description: `Exported ${finwise.goals.length} goals to CSV.` });
+                }}
+                className="h-8 text-xs gap-1.5 border-border/80"
+              >
+                <Download className="size-3.5" />
+                Goals (.CSV)
+              </Button>
             </div>
           </div>
 
@@ -631,7 +688,7 @@ export function SettingsManager() {
               </div>
               <Switch
                 checked={alertPrefs.budgetAlert}
-                onCheckedChange={(c) => setAlertPrefs({ ...alertPrefs, budgetAlert: c })}
+                onCheckedChange={(c) => updateAlertPref('budgetAlert', c)}
               />
             </div>
 
@@ -642,7 +699,7 @@ export function SettingsManager() {
               </div>
               <Switch
                 checked={alertPrefs.unusualSpending}
-                onCheckedChange={(c) => setAlertPrefs({ ...alertPrefs, unusualSpending: c })}
+                onCheckedChange={(c) => updateAlertPref('unusualSpending', c)}
               />
             </div>
 
@@ -653,7 +710,7 @@ export function SettingsManager() {
               </div>
               <Switch
                 checked={alertPrefs.upcomingEmi}
-                onCheckedChange={(c) => setAlertPrefs({ ...alertPrefs, upcomingEmi: c })}
+                onCheckedChange={(c) => updateAlertPref('upcomingEmi', c)}
               />
             </div>
 
@@ -664,7 +721,7 @@ export function SettingsManager() {
               </div>
               <Switch
                 checked={alertPrefs.recurringPayment}
-                onCheckedChange={(c) => setAlertPrefs({ ...alertPrefs, recurringPayment: c })}
+                onCheckedChange={(c) => updateAlertPref('recurringPayment', c)}
               />
             </div>
           </div>

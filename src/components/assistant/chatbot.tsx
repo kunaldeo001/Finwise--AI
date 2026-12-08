@@ -32,12 +32,12 @@ interface ChatMessage {
 
 const SAMPLE_QUERIES = [
   'How much did I spend on food?',
-  'Why?',
-  'How can I reduce it?',
   'Can I afford a ₹50,000 laptop?',
   'What are my biggest expenses?',
   'Show me my financial health.',
   'Which subscriptions am I paying for?',
+  'How can I reduce my debt faster?',
+  'How much can I save on taxes?',
 ];
 
 export function Chatbot() {
@@ -47,9 +47,9 @@ export function Chatbot() {
     {
       id: 'welcome',
       sender: 'assistant',
-      text: `Hello! I'm your FinWise Personal Finance Copilot 2.0. I maintain full context across our conversation and have access to your live financial snapshot (₹${finwise.totals.currentMonthExpenses.toLocaleString('en-IN')} expenses, ₹${finwise.totals.currentMonthIncome.toLocaleString('en-IN')} income, and active budgets). How can I assist you with your money today?`,
+      text: `Hello! I'm your FinWise Personal Finance Copilot 2.0. I maintain full context across our conversation and analyze your live ledger, budgets, debts, and health score without inventing numbers. How can I assist you today?`,
       timestamp: 'Just now',
-      followUps: ['How much did I spend on food?', 'Can I afford a ₹50,000 laptop?', 'Where am I overspending?'],
+      followUps: ['How much did I spend on food?', 'Can I afford a ₹50,000 laptop?', 'Show me my financial health.'],
     },
   ]);
   const [inputQuery, setInputQuery] = useState('');
@@ -148,7 +148,35 @@ export function Chatbot() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
+      {/* Live Copilot Context Strip (always synced with live data) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="rounded-xl border border-border/70 bg-card/70 px-3.5 py-2.5">
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Live Monthly Inflow</div>
+          <div className="text-sm font-bold text-emerald-400 tabular-nums mt-0.5">
+            +₹{finwise.totals.currentMonthIncome.toLocaleString('en-IN')}
+          </div>
+        </div>
+        <div className="rounded-xl border border-border/70 bg-card/70 px-3.5 py-2.5">
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Live Monthly Outflow</div>
+          <div className="text-sm font-bold text-rose-400 tabular-nums mt-0.5">
+            -₹{finwise.totals.currentMonthExpenses.toLocaleString('en-IN')}
+          </div>
+        </div>
+        <div className="rounded-xl border border-border/70 bg-card/70 px-3.5 py-2.5">
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Health Score</div>
+          <div className="text-sm font-bold text-sky-400 tabular-nums mt-0.5">
+            {finwise.healthScore.overallScore}/100 ({finwise.healthScore.rating})
+          </div>
+        </div>
+        <div className="rounded-xl border border-border/70 bg-card/70 px-3.5 py-2.5">
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Indexed Context</div>
+          <div className="text-sm font-bold text-foreground tabular-nums mt-0.5">
+            {finwise.transactions.length} txns · {finwise.debts.length} debts
+          </div>
+        </div>
+      </div>
+
       {/* Quick query chips */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">

@@ -22,10 +22,12 @@ import { Sparkles, PlusCircle, Calendar, ScanLine, FlaskConical, CreditCard, Wan
 import Link from 'next/link';
 import { WealthCard3D } from '@/components/dashboard/wealth-card-3d';
 import { Tilt3DCard } from '@/components/ui/tilt-3d-card';
+import { DashboardPeriod, getPeriodLabel } from '@/lib/finance/period-filter';
 
 export default function DashboardPage() {
   const { totals, healthScore, alerts, isDemo } = useFinwiseData();
-  const [dateRange, setDateRange] = useState('current-month');
+  const [dateRange, setDateRange] = useState<DashboardPeriod>('current-month');
+  const currentMonthLabel = getPeriodLabel('current-month');
 
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-10">
@@ -59,12 +61,12 @@ export default function DashboardPage() {
           {/* Date Range Selector */}
           <div className="flex items-center gap-1.5 bg-card border border-border/80 rounded-lg px-2.5 py-1">
             <Calendar className="size-3.5 text-muted-foreground" />
-            <Select value={dateRange} onValueChange={setDateRange}>
-              <SelectTrigger className="h-7 border-0 bg-transparent text-xs focus:ring-0 w-[140px] px-1 font-medium">
+            <Select value={dateRange} onValueChange={(val) => setDateRange(val as DashboardPeriod)}>
+              <SelectTrigger className="h-7 border-0 bg-transparent text-xs focus:ring-0 w-[150px] px-1 font-medium">
                 <SelectValue placeholder="Period" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="current-month" className="text-xs">This Month (Sep)</SelectItem>
+                <SelectItem value="current-month" className="text-xs">{currentMonthLabel}</SelectItem>
                 <SelectItem value="last-30" className="text-xs">Last 30 Days</SelectItem>
                 <SelectItem value="last-90" className="text-xs">Last 90 Days</SelectItem>
                 <SelectItem value="ytd" className="text-xs">Year to Date (YTD)</SelectItem>
@@ -89,7 +91,7 @@ export default function DashboardPage() {
 
       {/* High-level KPIs (1 to 6 & 8) */}
       <div className="animate-fade-up-3d">
-        <OverviewCards />
+        <OverviewCards period={dateRange} />
       </div>
 
       {/* 3D Interactive Wealth Pass + Intelligence Quick Launch */}

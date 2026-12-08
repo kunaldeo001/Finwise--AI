@@ -5,7 +5,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat&logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38bdf8?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
 [![Firebase](https://img.shields.io/badge/Firebase-v11-orange?style=flat&logo=firebase)](https://firebase.google.com/)
-[![Vitest](https://img.shields.io/badge/Vitest-125%2F125%20Passing-green?style=flat&logo=vitest)](https://vitest.dev/)
+[![Vitest](https://img.shields.io/badge/Vitest-127%2F127%20Passing-green?style=flat&logo=vitest)](https://vitest.dev/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 FinWise AI is a genuinely production-ready, multi-user personal finance platform combining **deterministic financial calculations**, **multimodal AI receipt scanning**, **multi-tenant Firestore data isolation**, and **conversational copilot intelligence**.
@@ -263,7 +263,7 @@ npm run start
 ```
 
 **Results:**
-- **Vitest:** 10 test suites, **125 / 125 tests passing** (100% green).
+- **Vitest:** 10 test suites, **127 / 127 tests passing** (100% green).
 - **TypeScript:** `tsc --noEmit` exited with code 0 (0 errors).
 - **ESLint:** 0 errors, 0 warnings.
 - **Production Build:** `next build` passes strict TypeScript & ESLint validation and generates static pages cleanly for all 19 routes.

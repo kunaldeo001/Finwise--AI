@@ -1,8 +1,9 @@
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Landmark, ArrowUpRight, ArrowDownRight, Layers } from 'lucide-react';
+import { Landmark, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Tilt3DCard } from '@/components/ui/tilt-3d-card';
 
 interface NetWorthCardProps {
   totalAssets: number;
@@ -19,8 +20,13 @@ export function NetWorthCard({
   assetDistribution,
   liabilityDistribution,
 }: NetWorthCardProps) {
+  const grossVolume = totalAssets + totalLiabilities;
+  const assetSharePct = grossVolume > 0 ? Math.round((totalAssets / grossVolume) * 100) : 100;
+  const debtRatioPct = totalAssets > 0 ? ((totalLiabilities / totalAssets) * 100).toFixed(1) : '0.0';
+
   return (
-    <Card className="relative overflow-hidden border border-border/70 hover:border-emerald-500/30 transition-all duration-200 shadow-sm">
+    <Tilt3DCard maxTiltDeg={4} glowColor="rgba(16, 185, 129, 0.14)" className="rounded-xl">
+    <Card className="h-full relative overflow-hidden border border-border/70 hover:border-emerald-500/30 transition-all duration-200 shadow-sm">
       <div className="h-0.5 w-full bg-emerald-500/60" />
       <CardHeader className="pb-3 border-b bg-muted/10">
         <div className="flex items-center justify-between">
@@ -45,13 +51,30 @@ export function NetWorthCard({
       </CardHeader>
 
       <CardContent className="pt-4 space-y-4">
-        {/* Net Worth Stat */}
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 pb-3 border-b">
-          <span className="text-xs text-muted-foreground uppercase font-semibold tracking-wider">
-            Total Net Worth
-          </span>
-          <div className="text-3xl font-extrabold text-foreground tabular-nums">
-            ₹{netWorth.toLocaleString('en-IN')}
+        {/* Net Worth Stat + Solvency Ratio Bar */}
+        <div className="space-y-3 pb-3 border-b">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+            <span className="text-xs text-muted-foreground uppercase font-semibold tracking-wider">
+              Total Net Worth
+            </span>
+            <div className="text-3xl font-extrabold text-foreground tabular-nums">
+              ₹{netWorth.toLocaleString('en-IN')}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-emerald-400 font-medium">Assets {assetSharePct}%</span>
+              <span className="text-muted-foreground">
+                Debt-to-Asset Ratio: <span className="font-semibold text-foreground">{debtRatioPct}%</span>
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-rose-500/25 overflow-hidden flex">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                style={{ width: `${assetSharePct}%` }}
+              />
+            </div>
           </div>
         </div>
 
@@ -102,5 +125,6 @@ export function NetWorthCard({
         </div>
       </CardContent>
     </Card>
+    </Tilt3DCard>
   );
 }
