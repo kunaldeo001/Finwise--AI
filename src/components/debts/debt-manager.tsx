@@ -429,7 +429,7 @@ export function DebtManager() {
 
       {/* Add / Edit Loan Dialog */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-lg w-[92vw] max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingId ? 'Edit Loan' : 'Add Loan / EMI'}</DialogTitle>
             <DialogDescription className="text-xs">

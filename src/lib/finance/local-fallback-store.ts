@@ -17,9 +17,15 @@ export const LOCAL_STORE_EVENT = 'finwise-local-store-updated';
 
 export function isFirestorePermissionError(err: unknown): boolean {
   if (!err) return false;
-  const code = (err as { code?: string })?.code || '';
+  const code = String((err as { code?: string })?.code || '').toLowerCase();
   const msg = String((err as { message?: string })?.message || err).toLowerCase();
-  return code === 'permission-denied' || msg.includes('permission');
+  return (
+    code === 'permission-denied' ||
+    code === 'firestore/permission-denied' ||
+    code === 'unauthenticated' ||
+    msg.includes('permission') ||
+    msg.includes('insufficient')
+  );
 }
 
 function getStorageKey(userId: string, collection: FallbackCollection): string {

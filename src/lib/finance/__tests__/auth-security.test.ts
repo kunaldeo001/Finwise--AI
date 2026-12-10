@@ -3,7 +3,16 @@ import {
   evaluatePasswordStrength,
   formatAuthError,
 } from '@/firebase/auth/auth-service';
-import { collections } from '@/lib/finance/firestore-service';
+import {
+  collections,
+  addDebt,
+  addTransaction,
+  addReceipt,
+  addBudget,
+  addGoal,
+  addInvestment,
+} from '@/lib/finance/firestore-service';
+import { addDoc } from 'firebase/firestore';
 
 // Mock collection function from firebase/firestore
 vi.mock('firebase/firestore', () => {
@@ -149,6 +158,82 @@ describe('Production Authentication & Security Tests', () => {
 
       expect(receivedError).toBe(testError);
       errorEmitter.off('permission-error', listener);
+    });
+
+    it('falls back cleanly across addDebt, addTransaction, addReceipt, addBudget, addGoal, addInvestment on permission-denied', async () => {
+      const permError = Object.assign(new Error('Missing or insufficient permissions.'), {
+        code: 'permission-denied',
+      });
+      vi.mocked(addDoc).mockRejectedValue(permError);
+      const mockFirestore = {} as any;
+      const uid = 'test-user-uid';
+
+      const debtRes = await addDebt(mockFirestore, uid, {
+        name: 'Car Loan',
+        principal: 2000000,
+        interestRate: 8.5,
+        tenureMonths: 60,
+        emi: 41033,
+        remainingBalance: 1750000,
+        startDate: '2026-12-10',
+        category: 'Car Loan',
+      });
+      expect(debtRes.isLocalFallback).toBe(true);
+      expect(debtRes.id).toContain('local-debts-');
+
+      const txRes = await addTransaction(mockFirestore, uid, {
+        merchant: 'Swiggy',
+        amount: 450,
+        type: 'expense',
+        category: 'Food & Dining',
+        date: '2026-12-10',
+      });
+      expect(txRes.isLocalFallback).toBe(true);
+
+      const recRes = await addReceipt(mockFirestore, uid, {
+        merchant: 'D-Mart',
+        transactionDate: '2026-12-10',
+        totalAmount: 999,
+        currency: 'INR',
+        paymentMethod: 'UPI',
+        category: 'Shopping',
+        items: [],
+        confidence: 100,
+        status: 'PROCESSED',
+      });
+      expect(recRes.isLocalFallback).toBe(true);
+
+      const budRes = await addBudget(mockFirestore, uid, {
+        category: 'Food & Dining',
+        limit: 10000,
+        period: 'monthly',
+      });
+      expect(budRes.isLocalFallback).toBe(true);
+
+      const goalRes = await addGoal(mockFirestore, uid, {
+        name: 'Emergency Fund',
+        targetAmount: 300000,
+        currentAmount: 50000,
+        targetDate: '2027-12-31',
+        monthlyContribution: 10000,
+        category: 'Emergency Fund',
+        status: 'active',
+      });
+      expect(goalRes.isLocalFallback).toBe(true);
+
+      const invRes = await addInvestment(mockFirestore, uid, {
+        symbol: 'NIFTYBEES',
+        name: 'Nifty 50 ETF',
+        assetType: 'stocks',
+        quantity: 10,
+        buyPrice: 250,
+        currentPrice: 270,
+        investedAmount: 2500,
+        currentValue: 2700,
+        returnAmount: 200,
+        returnPercentage: 8,
+      });
+      expect(invRes.isLocalFallback).toBe(true);
     });
   });
 });
