@@ -7,6 +7,7 @@ import {
 } from '@/lib/finance/wealth-lab';
 import { analyzeBehavioralSpendDna } from '@/lib/finance/spend-dna';
 import { computePeriodMetrics } from '@/lib/finance/period-filter';
+import { sanitizeFirestorePayload } from '@/lib/finance/firestore-service';
 import { DebtItem, Transaction } from '@/lib/types/finance';
 
 describe('Natural Language Transaction Parser', () => {
@@ -286,5 +287,23 @@ describe('Dashboard Period Filter Engine', () => {
     const summary = computePeriodMetrics(txs, 'last-90', ref);
     expect(summary.outflow).toBe(35000);
     expect(summary.transactionCount).toBe(3);
+  });
+});
+
+describe('Firestore Payload Sanitizer', () => {
+  it('strips undefined fields from nested objects and arrays', () => {
+    const raw = {
+      merchant: '333',
+      totalAmount: 999,
+      tax: undefined,
+      notes: undefined,
+      items: [{ name: 'Milk', unitPrice: undefined, total: 60 }],
+    };
+    const cleaned = sanitizeFirestorePayload(raw);
+    expect('tax' in cleaned).toBe(false);
+    expect('notes' in cleaned).toBe(false);
+    expect('unitPrice' in cleaned.items[0]).toBe(false);
+    expect(cleaned.merchant).toBe('333');
+    expect(cleaned.totalAmount).toBe(999);
   });
 });

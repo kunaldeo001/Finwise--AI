@@ -98,6 +98,9 @@ export function useFinwiseData() {
   // In-session demo transactions (if user adds test records in demo mode)
   const [sessionDemoTransactions, setSessionDemoTransactions] = useState<Transaction[]>([]);
   const [sessionDemoReceipts, setSessionDemoReceipts] = useState<ReceiptRecord[]>([]);
+  // Strictly per-UID fallback records if deployed Firestore rules block subcollection writes
+  const [localUserTransactions, setLocalUserTransactions] = useState<Transaction[]>([]);
+  const [localUserReceipts, setLocalUserReceipts] = useState<ReceiptRecord[]>([]);
 
   useEffect(() => {
     if (isDemo && typeof window !== 'undefined') {
@@ -110,13 +113,30 @@ export function useFinwiseData() {
     }
   }, [isDemo]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !user?.uid || typeof window === 'undefined') {
+      setLocalUserTransactions([]);
+      setLocalUserReceipts([]);
+      return;
+    }
+    try {
+      const storedTxs = localStorage.getItem(`finwise_local_txs_${user.uid}`);
+      setLocalUserTransactions(storedTxs ? JSON.parse(storedTxs) : []);
+      const storedRecs = localStorage.getItem(`finwise_local_receipts_${user.uid}`);
+      setLocalUserReceipts(storedRecs ? JSON.parse(storedRecs) : []);
+    } catch {
+      setLocalUserTransactions([]);
+      setLocalUserReceipts([]);
+    }
+  }, [isAuthenticated, user?.uid]);
+
   // Canonical datasets:
-  // In Authenticated Mode: STRICTLY user's Firestore records. Never polluted with demo data.
+  // In Authenticated Mode: STRICTLY user's Firestore records (+ strictly UID-scoped local fallback if rules blocked). Never polluted with demo data.
   // In Demo Mode: Canonical DEMO_* data + any in-session test transactions.
   const transactions: Transaction[] = useMemo(() => {
     if (isAuthenticated) {
-      if (!dbTransactions) return [];
-      return [...dbTransactions].sort(
+      const combined = [...localUserTransactions, ...(dbTransactions || [])];
+      return combined.sort(
         (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
       );
     }
@@ -132,7 +152,7 @@ export function useFinwiseData() {
       );
     }
     return [];
-  }, [isAuthenticated, dbTransactions, isDemo, sessionDemoTransactions]);
+  }, [isAuthenticated, dbTransactions, localUserTransactions, isDemo, sessionDemoTransactions]);
 
   const budgets: Budget[] = useMemo(() => {
     if (isAuthenticated) return dbBudgets || [];
@@ -196,7 +216,7 @@ export function useFinwiseData() {
   }, [isAuthenticated, dbAlerts, isDemo]);
 
   const receipts: ReceiptRecord[] = useMemo(() => {
-    if (isAuthenticated) return dbReceipts || [];
+    if (isAuthenticated) return [...localUserReceipts, ...(dbReceipts || [])];
     if (isDemo) {
       const defaultDemoReceipts: ReceiptRecord[] = [
         {
@@ -241,7 +261,7 @@ export function useFinwiseData() {
       return [...sessionDemoReceipts, ...defaultDemoReceipts];
     }
     return [];
-  }, [isAuthenticated, dbReceipts, isDemo, sessionDemoReceipts]);
+  }, [isAuthenticated, dbReceipts, localUserReceipts, isDemo, sessionDemoReceipts]);
 
   const currentMonthStr = useMemo(() => new Date().toISOString().substring(0, 7), []);
 
@@ -418,6 +438,41 @@ export function useFinwiseData() {
     }
   };
 
+  // Strictly UID-scoped local fallback helpers when deployed Firestore rules reject writes
+  const addLocalTransaction = (tx: Omit<Transaction, 'id' | 'userId' | 'createdAt'>) => {
+    if (!user?.uid) return;
+    const newTx: Transaction = {
+      ...tx,
+      id: `local-tx-${Date.now()}`,
+      userId: user.uid,
+      createdAt: new Date().toISOString(),
+    };
+    const updated = [newTx, ...localUserTransactions];
+    setLocalUserTransactions(updated);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`finwise_local_txs_${user.uid}`, JSON.stringify(updated));
+      } catch {}
+    }
+  };
+
+  const addLocalReceipt = (receipt: Omit<ReceiptRecord, 'id' | 'userId' | 'createdAt'>) => {
+    if (!user?.uid) return;
+    const newRec: ReceiptRecord = {
+      ...receipt,
+      id: `local-rec-${Date.now()}`,
+      userId: user.uid,
+      createdAt: new Date().toISOString(),
+    };
+    const updated = [newRec, ...localUserReceipts];
+    setLocalUserReceipts(updated);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`finwise_local_receipts_${user.uid}`, JSON.stringify(updated));
+      } catch {}
+    }
+  };
+
   return {
     user,
     isAuthenticated,
@@ -443,5 +498,7 @@ export function useFinwiseData() {
     firestore,
     addDemoTransaction,
     addDemoReceipt,
+    addLocalTransaction,
+    addLocalReceipt,
   };
 }

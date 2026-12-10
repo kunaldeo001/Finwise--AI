@@ -65,6 +65,7 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
   const [confidence, setConfidence] = useState(85);
   const [items, setItems] = useState<ExtractedReceiptItem[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [isManualEntry, setIsManualEntry] = useState(false);
 
   // Handle file chosen from upload or camera
   const handleFileChosen = async (file: File) => {
@@ -97,6 +98,7 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
           }
 
           if (res.data) {
+            setIsManualEntry(Boolean(res.needsManualEntry));
             setMerchant(res.data.merchant || '');
             setAmount(res.data.totalAmount ? res.data.totalAmount.toString() : '');
             setDate(res.data.transactionDate || new Date().toISOString().substring(0, 10));
@@ -144,6 +146,7 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
   };
 
   const handleSwitchToManual = () => {
+    setIsManualEntry(true);
     setMerchant('');
     setAmount('');
     setDate(new Date().toISOString().substring(0, 10));
@@ -154,6 +157,12 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
     setConfidence(100);
     setItems([]);
     setStep('REVIEW');
+  };
+
+  const isPermissionError = (err: unknown): boolean => {
+    const code = (err as { code?: string })?.code || '';
+    const msg = ((err as { message?: string })?.message || '').toLowerCase();
+    return code === 'permission-denied' || msg.includes('permission');
   };
 
   const handleSaveTransaction = async () => {
@@ -179,69 +188,81 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
     try {
       setIsSaving(true);
       const parsedTax = parseFloat(tax);
+      const txDate = date || new Date().toISOString().substring(0, 10);
+      const cleanMerchant = merchant.trim();
+      const cleanNotes = notes.trim();
+
+      const receiptPayload = {
+        merchant: cleanMerchant,
+        transactionDate: txDate,
+        totalAmount: parsedAmount,
+        ...( !isNaN(parsedTax) ? { tax: parsedTax } : {} ),
+        currency: 'INR',
+        paymentMethod,
+        category,
+        items,
+        confidence,
+        status: 'PROCESSED' as const,
+        ...( cleanNotes ? { notes: cleanNotes } : {} ),
+      };
+
+      const txPayload = {
+        merchant: cleanMerchant,
+        amount: parsedAmount,
+        type: 'expense' as const,
+        category,
+        date: txDate,
+        paymentMethod,
+        ...( !isNaN(parsedTax) ? { taxAmount: parsedTax } : {} ),
+        description:
+          cleanNotes ||
+          `${isManualEntry ? 'Manual receipt entry' : 'Verified receipt extraction'} (${cleanMerchant})`,
+      };
 
       if (finwise.isAuthenticated && finwise.firestore && finwise.user?.uid) {
-        // 1. Create Receipt document
-        const receiptDoc = await addReceipt(finwise.firestore, finwise.user.uid, {
-          merchant: merchant.trim(),
-          transactionDate: date || new Date().toISOString().substring(0, 10),
-          totalAmount: parsedAmount,
-          tax: !isNaN(parsedTax) ? parsedTax : undefined,
-          currency: 'INR',
-          paymentMethod,
-          category,
-          items,
-          confidence,
-          status: 'PROCESSED',
-          notes: notes.trim() || undefined,
-        });
+        let txSavedToCloud = false;
+        let receiptSavedToCloud = false;
 
-        // 2. Create Transaction linked to receipt
-        await addTransaction(finwise.firestore, finwise.user.uid, {
-          merchant: merchant.trim(),
-          amount: parsedAmount,
-          type: 'expense',
-          category,
-          date: date || new Date().toISOString().substring(0, 10),
-          paymentMethod,
-          taxAmount: !isNaN(parsedTax) ? parsedTax : undefined,
-          description: notes.trim() || `Verified receipt extraction (${merchant.trim()})`,
-        });
+        try {
+          await addTransaction(finwise.firestore, finwise.user.uid, txPayload);
+          txSavedToCloud = true;
+        } catch (txErr) {
+          if (!isPermissionError(txErr)) throw txErr;
+          finwise.addLocalTransaction(txPayload);
+        }
 
-        toast({
-          title: 'Transaction Saved to Firestore',
-          description: `Logged ₹${parsedAmount.toLocaleString('en-IN')} for ${merchant.trim()} under ${category}.`,
-        });
+        try {
+          await addReceipt(finwise.firestore, finwise.user.uid, receiptPayload);
+          receiptSavedToCloud = true;
+        } catch (recErr) {
+          if (!isPermissionError(recErr)) throw recErr;
+          finwise.addLocalReceipt(receiptPayload);
+        }
+
+        if (txSavedToCloud && receiptSavedToCloud) {
+          toast({
+            title: 'Transaction Saved to Firestore',
+            description: `Logged ₹${parsedAmount.toLocaleString('en-IN')} for ${cleanMerchant} under ${category}.`,
+          });
+        } else if (txSavedToCloud) {
+          toast({
+            title: 'Transaction Saved',
+            description: `Logged ₹${parsedAmount.toLocaleString('en-IN')} to Firestore. Receipt archived locally (deploy firestore.rules for cloud receipt sync).`,
+          });
+        } else {
+          toast({
+            title: 'Saved Locally (Cloud Rules Pending)',
+            description: `Logged ₹${parsedAmount.toLocaleString('en-IN')} for ${cleanMerchant}. Deploy firestore.rules in Firebase Console to enable cloud sync.`,
+          });
+        }
       } else {
         // Demo Mode / Sandboxed Save
-        finwise.addDemoReceipt({
-          merchant: merchant.trim(),
-          transactionDate: date || new Date().toISOString().substring(0, 10),
-          totalAmount: parsedAmount,
-          tax: !isNaN(parsedTax) ? parsedTax : undefined,
-          currency: 'INR',
-          paymentMethod,
-          category,
-          items,
-          confidence,
-          status: 'PROCESSED',
-          notes: notes.trim() || undefined,
-        });
-
-        finwise.addDemoTransaction({
-          merchant: merchant.trim(),
-          amount: parsedAmount,
-          type: 'expense',
-          category,
-          date: date || new Date().toISOString().substring(0, 10),
-          paymentMethod,
-          taxAmount: !isNaN(parsedTax) ? parsedTax : undefined,
-          description: notes.trim() || `Demo verified scan (${merchant.trim()})`,
-        });
+        finwise.addDemoReceipt(receiptPayload);
+        finwise.addDemoTransaction(txPayload);
 
         toast({
           title: 'Simulated in Demo Mode',
-          description: `Logged ₹${parsedAmount.toLocaleString('en-IN')} for ${merchant.trim()} in local session.`,
+          description: `Logged ₹${parsedAmount.toLocaleString('en-IN')} for ${cleanMerchant} in local session.`,
         });
       }
 
@@ -419,10 +440,12 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
               </div>
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  Receipt Scanned Successfully
+                  {isManualEntry ? 'Manual Receipt Entry' : 'Receipt Scanned Successfully'}
                 </h4>
                 <p className="text-xs text-muted-foreground">
-                  Review extracted data below before committing to your ledger.
+                  {isManualEntry
+                    ? 'Enter receipt details and optional line items before committing to your ledger.'
+                    : 'Review extracted data below before committing to your ledger.'}
                 </p>
               </div>
             </div>

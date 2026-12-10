@@ -289,7 +289,7 @@ export function ReceiptsManager() {
 
       {/* Scan Bill Modal */}
       <Dialog open={isScanOpen} onOpenChange={setIsScanOpen}>
-        <DialogContent className="max-w-xl p-5 bg-card border-border/80 shadow-2xl">
+        <DialogContent className="max-w-xl w-[95vw] max-h-[90vh] overflow-y-auto p-5 bg-card border-border/80 shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <ScanLine className="size-4 text-emerald-400" />

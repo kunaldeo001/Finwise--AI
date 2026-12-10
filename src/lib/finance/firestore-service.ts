@@ -54,6 +54,25 @@ export const collections = {
 };
 
 /**
+ * Recursively strip `undefined` properties because Firestore rejects undefined values in addDoc/updateDoc.
+ */
+export function sanitizeFirestorePayload<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeFirestorePayload(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const cleaned: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        cleaned[k] = sanitizeFirestorePayload(v);
+      }
+    }
+    return cleaned as T;
+  }
+  return value;
+}
+
+/**
  * Load complete Fintech demo data for a user in batch
  */
 export async function seedUserDemoData(firestore: Firestore, userId: string): Promise<void> {
@@ -143,11 +162,14 @@ export async function addTransaction(
   userId: string,
   tx: Omit<Transaction, 'id' | 'userId' | 'createdAt'>
 ) {
-  return addDoc(collections.transactions(firestore, userId), {
-    ...tx,
-    userId,
-    createdAt: new Date().toISOString(),
-  });
+  return addDoc(
+    collections.transactions(firestore, userId),
+    sanitizeFirestorePayload({
+      ...tx,
+      userId,
+      createdAt: new Date().toISOString(),
+    })
+  );
 }
 
 export async function deleteTransaction(firestore: Firestore, userId: string, txId: string) {
@@ -309,11 +331,14 @@ export async function addReceipt(
   userId: string,
   receipt: Omit<ReceiptRecord, 'id' | 'userId' | 'createdAt'>
 ) {
-  return addDoc(collections.receipts(firestore, userId), {
-    ...receipt,
-    userId,
-    createdAt: new Date().toISOString(),
-  });
+  return addDoc(
+    collections.receipts(firestore, userId),
+    sanitizeFirestorePayload({
+      ...receipt,
+      userId,
+      createdAt: new Date().toISOString(),
+    })
+  );
 }
 
 export async function updateReceipt(
@@ -322,7 +347,10 @@ export async function updateReceipt(
   receiptId: string,
   updates: Partial<ReceiptRecord>
 ) {
-  return updateDoc(doc(firestore, 'users', userId, 'receipts', receiptId), updates);
+  return updateDoc(
+    doc(firestore, 'users', userId, 'receipts', receiptId),
+    sanitizeFirestorePayload(updates)
+  );
 }
 
 export async function deleteReceipt(

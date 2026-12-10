@@ -124,17 +124,19 @@ export function TransactionsManager() {
       return;
     }
 
-    if (!finwise.firestore || !finwise.user?.uid) {
-      finwise.addDemoTransaction({
-        merchant: formData.merchant.trim(),
-        amount: amt,
-        type: formData.type,
-        category: formData.category,
-        date: formData.date,
-        isRecurring: formData.isRecurring,
-        paymentMethod: formData.paymentMethod,
-        description: `Manual transaction - ${formData.merchant}`,
-      });
+    const txPayload = {
+      merchant: formData.merchant.trim(),
+      amount: amt,
+      type: formData.type,
+      category: formData.category,
+      date: formData.date,
+      isRecurring: formData.isRecurring,
+      paymentMethod: formData.paymentMethod,
+      description: `Manual transaction - ${formData.merchant}`,
+    };
+
+    if (!finwise.isAuthenticated || !finwise.firestore || !finwise.user?.uid) {
+      finwise.addDemoTransaction(txPayload);
       toast({
         title: 'Demo Session Updated',
         description: `Added ₹${amt.toLocaleString('en-IN')} to your active demo ledger.`,
@@ -144,30 +146,31 @@ export function TransactionsManager() {
     }
 
     try {
-      await addTransaction(finwise.firestore, finwise.user.uid, {
-        merchant: formData.merchant.trim(),
-        amount: amt,
-        type: formData.type,
-        category: formData.category,
-        date: formData.date,
-        isRecurring: formData.isRecurring,
-        paymentMethod: formData.paymentMethod,
-        description: `Manual transaction - ${formData.merchant}`,
-      });
+      await addTransaction(finwise.firestore, finwise.user.uid, txPayload);
       toast({ title: 'Transaction Saved', description: `Added ₹${amt.toLocaleString('en-IN')}.` });
-      setIsAddOpen(false);
-      setFormData({
-        merchant: '',
-        amount: '',
-        type: 'expense',
-        category: 'Food & Dining',
-        date: new Date().toISOString().substring(0, 10),
-        isRecurring: false,
-        paymentMethod: 'UPI',
-      });
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err.message || 'Failed to save.' });
+      const msg = (err?.message || '').toLowerCase();
+      if (err?.code === 'permission-denied' || msg.includes('permission')) {
+        finwise.addLocalTransaction(txPayload);
+        toast({
+          title: 'Saved Locally (Cloud Rules Pending)',
+          description: `Added ₹${amt.toLocaleString('en-IN')}. Deploy firestore.rules in Firebase Console for cloud sync.`,
+        });
+      } else {
+        toast({ variant: 'destructive', title: 'Error', description: err.message || 'Failed to save.' });
+        return;
+      }
     }
+    setIsAddOpen(false);
+    setFormData({
+      merchant: '',
+      amount: '',
+      type: 'expense',
+      category: 'Food & Dining',
+      date: new Date().toISOString().substring(0, 10),
+      isRecurring: false,
+      paymentMethod: 'UPI',
+    });
   };
 
   const handleDelete = async (id: string) => {
@@ -207,18 +210,31 @@ export function TransactionsManager() {
         description: `Quick NL Log: "${parsedNl.rawInput.trim()}"`,
       };
 
-      if (!finwise.firestore || !finwise.user?.uid) {
+      if (!finwise.isAuthenticated || !finwise.firestore || !finwise.user?.uid) {
         finwise.addDemoTransaction(txPayload);
         toast({
           title: 'Logged via Smart NL Parser',
           description: `${parsedNl.type === 'income' ? '+' : '-'}₹${parsedNl.amount.toLocaleString('en-IN')} • ${parsedNl.merchant} (${parsedNl.category})`,
         });
       } else {
-        await addTransaction(finwise.firestore, finwise.user.uid, txPayload);
-        toast({
-          title: 'Transaction Committed',
-          description: `${parsedNl.type === 'income' ? '+' : '-'}₹${parsedNl.amount.toLocaleString('en-IN')} • ${parsedNl.merchant} (${parsedNl.category})`,
-        });
+        try {
+          await addTransaction(finwise.firestore, finwise.user.uid, txPayload);
+          toast({
+            title: 'Transaction Committed',
+            description: `${parsedNl.type === 'income' ? '+' : '-'}₹${parsedNl.amount.toLocaleString('en-IN')} • ${parsedNl.merchant} (${parsedNl.category})`,
+          });
+        } catch (txErr: any) {
+          const msg = (txErr?.message || '').toLowerCase();
+          if (txErr?.code === 'permission-denied' || msg.includes('permission')) {
+            finwise.addLocalTransaction(txPayload);
+            toast({
+              title: 'Logged Locally (Cloud Rules Pending)',
+              description: `${parsedNl.type === 'income' ? '+' : '-'}₹${parsedNl.amount.toLocaleString('en-IN')} • ${parsedNl.merchant}`,
+            });
+          } else {
+            throw txErr;
+          }
+        }
       }
       setNlInput('');
     } catch (err: any) {
@@ -706,7 +722,7 @@ export function TransactionsManager() {
 
       {/* Bill Scanner Dialog Component */}
       <Dialog open={isScanOpen} onOpenChange={setIsScanOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl w-[95vw] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>AI Receipt & Bill Scanner</DialogTitle>
             <DialogDescription className="text-xs">
