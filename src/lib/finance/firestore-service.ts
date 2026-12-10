@@ -3,11 +3,11 @@ import {
   collection,
   doc,
   addDoc,
-  setDoc,
   updateDoc,
   deleteDoc,
   getDocs,
   writeBatch,
+  CollectionReference,
 } from 'firebase/firestore';
 import {
   Transaction,
@@ -15,7 +15,6 @@ import {
   FinancialGoal,
   Investment,
   DebtItem,
-  SmartAlert,
   MonthlyReport,
   ReceiptRecord,
 } from '@/lib/types/finance';
@@ -27,6 +26,14 @@ import {
   DEMO_DEBTS,
   DEMO_ALERTS,
 } from './demo-data';
+import {
+  FallbackCollection,
+  addLocalRecord,
+  updateLocalRecord,
+  deleteLocalRecord,
+  clearAllLocalUserRecords,
+  isFirestorePermissionError,
+} from './local-fallback-store';
 
 export const collections = {
   transactions: (firestore: Firestore, userId: string) =>
@@ -72,86 +79,143 @@ export function sanitizeFirestorePayload<T>(value: T): T {
   return value;
 }
 
+export interface WriteOutcome {
+  id: string;
+  isLocalFallback: boolean;
+}
+
+async function addWithFallback<T extends Record<string, unknown>>(
+  colRef: CollectionReference,
+  userId: string,
+  colName: FallbackCollection,
+  payload: T
+): Promise<WriteOutcome> {
+  const clean = sanitizeFirestorePayload(payload);
+  try {
+    const docRef = await addDoc(colRef, clean);
+    return { id: docRef.id, isLocalFallback: false };
+  } catch (err) {
+    if (!isFirestorePermissionError(err)) throw err;
+    const saved = addLocalRecord(userId, colName, clean);
+    return { id: saved.id, isLocalFallback: true };
+  }
+}
+
+async function updateWithFallback<T extends Record<string, unknown>>(
+  firestore: Firestore,
+  userId: string,
+  colName: FallbackCollection,
+  docId: string,
+  updates: T
+): Promise<WriteOutcome> {
+  const clean = sanitizeFirestorePayload(updates);
+  if (docId.startsWith('local-')) {
+    updateLocalRecord(userId, colName, docId, clean);
+    return { id: docId, isLocalFallback: true };
+  }
+  try {
+    await updateDoc(doc(firestore, 'users', userId, colName, docId), clean);
+    return { id: docId, isLocalFallback: false };
+  } catch (err) {
+    if (!isFirestorePermissionError(err)) throw err;
+    updateLocalRecord(userId, colName, docId, clean);
+    return { id: docId, isLocalFallback: true };
+  }
+}
+
+async function deleteWithFallback(
+  firestore: Firestore,
+  userId: string,
+  colName: FallbackCollection,
+  docId: string
+): Promise<WriteOutcome> {
+  if (docId.startsWith('local-')) {
+    deleteLocalRecord(userId, colName, docId);
+    return { id: docId, isLocalFallback: true };
+  }
+  try {
+    await deleteDoc(doc(firestore, 'users', userId, colName, docId));
+    return { id: docId, isLocalFallback: false };
+  } catch (err) {
+    if (!isFirestorePermissionError(err)) throw err;
+    deleteLocalRecord(userId, colName, docId);
+    return { id: docId, isLocalFallback: true };
+  }
+}
+
 /**
  * Load complete Fintech demo data for a user in batch
  */
 export async function seedUserDemoData(firestore: Firestore, userId: string): Promise<void> {
-  const batch = writeBatch(firestore);
+  try {
+    const batch = writeBatch(firestore);
 
-  // 1. Transactions
-  DEMO_TRANSACTIONS.forEach((tx) => {
-    const ref = doc(collections.transactions(firestore, userId));
-    batch.set(ref, {
-      ...tx,
-      userId,
-      createdAt: new Date().toISOString(),
+    DEMO_TRANSACTIONS.forEach((tx) => {
+      const ref = doc(collections.transactions(firestore, userId));
+      batch.set(ref, sanitizeFirestorePayload({ ...tx, userId, createdAt: new Date().toISOString() }));
     });
-  });
-
-  // 2. Budgets
-  DEMO_BUDGETS.forEach((b) => {
-    const ref = doc(collections.budgets(firestore, userId));
-    batch.set(ref, {
-      ...b,
-      userId,
+    DEMO_BUDGETS.forEach((b) => {
+      const ref = doc(collections.budgets(firestore, userId));
+      batch.set(ref, sanitizeFirestorePayload({ ...b, userId }));
     });
-  });
-
-  // 3. Goals
-  DEMO_GOALS.forEach((g) => {
-    const ref = doc(collections.goals(firestore, userId));
-    batch.set(ref, {
-      ...g,
-      userId,
-      createdAt: new Date().toISOString(),
+    DEMO_GOALS.forEach((g) => {
+      const ref = doc(collections.goals(firestore, userId));
+      batch.set(ref, sanitizeFirestorePayload({ ...g, userId, createdAt: new Date().toISOString() }));
     });
-  });
-
-  // 4. Investments
-  DEMO_INVESTMENTS.forEach((inv) => {
-    const ref = doc(collections.investments(firestore, userId));
-    batch.set(ref, {
-      ...inv,
-      userId,
-      lastUpdated: new Date().toISOString(),
+    DEMO_INVESTMENTS.forEach((inv) => {
+      const ref = doc(collections.investments(firestore, userId));
+      batch.set(ref, sanitizeFirestorePayload({ ...inv, userId, lastUpdated: new Date().toISOString() }));
     });
-  });
-
-  // 5. Debts
-  DEMO_DEBTS.forEach((debt) => {
-    const ref = doc(collections.debts(firestore, userId));
-    batch.set(ref, {
-      ...debt,
-      userId,
+    DEMO_DEBTS.forEach((debt) => {
+      const ref = doc(collections.debts(firestore, userId));
+      batch.set(ref, sanitizeFirestorePayload({ ...debt, userId }));
     });
-  });
-
-  // 6. Alerts
-  DEMO_ALERTS.forEach((alert) => {
-    const ref = doc(collections.alerts(firestore, userId));
-    batch.set(ref, {
-      ...alert,
-      userId,
+    DEMO_ALERTS.forEach((alert) => {
+      const ref = doc(collections.alerts(firestore, userId));
+      batch.set(ref, sanitizeFirestorePayload({ ...alert, userId }));
     });
-  });
 
-  await batch.commit();
+    await batch.commit();
+  } catch (err) {
+    if (!isFirestorePermissionError(err)) throw err;
+    const now = new Date().toISOString();
+    DEMO_TRANSACTIONS.forEach((tx) =>
+      addLocalRecord(userId, 'transactions', sanitizeFirestorePayload({ ...tx, createdAt: now }))
+    );
+    DEMO_BUDGETS.forEach((b) =>
+      addLocalRecord(userId, 'budgets', sanitizeFirestorePayload({ ...b }))
+    );
+    DEMO_GOALS.forEach((g) =>
+      addLocalRecord(userId, 'goals', sanitizeFirestorePayload({ ...g, createdAt: now }))
+    );
+    DEMO_INVESTMENTS.forEach((inv) =>
+      addLocalRecord(userId, 'investments', sanitizeFirestorePayload({ ...inv, lastUpdated: now }))
+    );
+    DEMO_DEBTS.forEach((d) =>
+      addLocalRecord(userId, 'debts', sanitizeFirestorePayload({ ...d }))
+    );
+  }
 }
 
 /**
- * Clear all demo/user data from Firestore for testing/reset
+ * Clear all demo/user data from Firestore and local fallback for testing/reset
  */
 export async function clearUserData(firestore: Firestore, userId: string): Promise<void> {
-  const subcolls = ['transactions', 'budgets', 'goals', 'investments', 'debts', 'alerts', 'reports'];
+  const subcolls = ['transactions', 'budgets', 'goals', 'investments', 'debts', 'alerts', 'reports', 'receipts'];
   for (const sub of subcolls) {
-    const colRef = collection(firestore, 'users', userId, sub);
-    const snap = await getDocs(colRef);
-    if (!snap.empty) {
-      const batch = writeBatch(firestore);
-      snap.docs.forEach((d) => batch.delete(d.ref));
-      await batch.commit();
+    try {
+      const colRef = collection(firestore, 'users', userId, sub);
+      const snap = await getDocs(colRef);
+      if (!snap.empty) {
+        const batch = writeBatch(firestore);
+        snap.docs.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    } catch (err) {
+      if (!isFirestorePermissionError(err)) throw err;
     }
   }
+  clearAllLocalUserRecords(userId);
 }
 
 /**
@@ -162,18 +226,15 @@ export async function addTransaction(
   userId: string,
   tx: Omit<Transaction, 'id' | 'userId' | 'createdAt'>
 ) {
-  return addDoc(
-    collections.transactions(firestore, userId),
-    sanitizeFirestorePayload({
-      ...tx,
-      userId,
-      createdAt: new Date().toISOString(),
-    })
-  );
+  return addWithFallback(collections.transactions(firestore, userId), userId, 'transactions', {
+    ...tx,
+    userId,
+    createdAt: new Date().toISOString(),
+  });
 }
 
 export async function deleteTransaction(firestore: Firestore, userId: string, txId: string) {
-  return deleteDoc(doc(firestore, 'users', userId, 'transactions', txId));
+  return deleteWithFallback(firestore, userId, 'transactions', txId);
 }
 
 /**
@@ -184,7 +245,7 @@ export async function addBudget(
   userId: string,
   budget: Omit<Budget, 'id' | 'userId'>
 ) {
-  return addDoc(collections.budgets(firestore, userId), {
+  return addWithFallback(collections.budgets(firestore, userId), userId, 'budgets', {
     ...budget,
     userId,
   });
@@ -196,11 +257,11 @@ export async function updateBudget(
   budgetId: string,
   updates: Partial<Budget>
 ) {
-  return updateDoc(doc(firestore, 'users', userId, 'budgets', budgetId), updates);
+  return updateWithFallback(firestore, userId, 'budgets', budgetId, updates);
 }
 
 export async function deleteBudget(firestore: Firestore, userId: string, budgetId: string) {
-  return deleteDoc(doc(firestore, 'users', userId, 'budgets', budgetId));
+  return deleteWithFallback(firestore, userId, 'budgets', budgetId);
 }
 
 /**
@@ -211,7 +272,7 @@ export async function addGoal(
   userId: string,
   goal: Omit<FinancialGoal, 'id' | 'userId' | 'createdAt'>
 ) {
-  return addDoc(collections.goals(firestore, userId), {
+  return addWithFallback(collections.goals(firestore, userId), userId, 'goals', {
     ...goal,
     userId,
     createdAt: new Date().toISOString(),
@@ -224,11 +285,11 @@ export async function updateGoal(
   goalId: string,
   updates: Partial<FinancialGoal>
 ) {
-  return updateDoc(doc(firestore, 'users', userId, 'goals', goalId), updates);
+  return updateWithFallback(firestore, userId, 'goals', goalId, updates);
 }
 
 export async function deleteGoal(firestore: Firestore, userId: string, goalId: string) {
-  return deleteDoc(doc(firestore, 'users', userId, 'goals', goalId));
+  return deleteWithFallback(firestore, userId, 'goals', goalId);
 }
 
 /**
@@ -244,7 +305,7 @@ export async function addInvestment(
   const returnAmount = currentValue - investedAmount;
   const returnPercentage = investedAmount > 0 ? (returnAmount / investedAmount) * 100 : 0;
 
-  return addDoc(collections.investments(firestore, userId), {
+  return addWithFallback(collections.investments(firestore, userId), userId, 'investments', {
     ...inv,
     investedAmount,
     currentValue,
@@ -261,14 +322,14 @@ export async function updateInvestment(
   invId: string,
   updates: Partial<Investment>
 ) {
-  return updateDoc(doc(firestore, 'users', userId, 'investments', invId), {
+  return updateWithFallback(firestore, userId, 'investments', invId, {
     ...updates,
     lastUpdated: new Date().toISOString(),
   });
 }
 
 export async function deleteInvestment(firestore: Firestore, userId: string, invId: string) {
-  return deleteDoc(doc(firestore, 'users', userId, 'investments', invId));
+  return deleteWithFallback(firestore, userId, 'investments', invId);
 }
 
 /**
@@ -279,7 +340,7 @@ export async function addDebt(
   userId: string,
   debt: Omit<DebtItem, 'id' | 'userId'>
 ) {
-  return addDoc(collections.debts(firestore, userId), {
+  return addWithFallback(collections.debts(firestore, userId), userId, 'debts', {
     ...debt,
     userId,
   });
@@ -291,22 +352,32 @@ export async function updateDebt(
   debtId: string,
   updates: Partial<DebtItem>
 ) {
-  return updateDoc(doc(firestore, 'users', userId, 'debts', debtId), updates);
+  return updateWithFallback(firestore, userId, 'debts', debtId, updates);
 }
 
 export async function deleteDebt(firestore: Firestore, userId: string, debtId: string) {
-  return deleteDoc(doc(firestore, 'users', userId, 'debts', debtId));
+  return deleteWithFallback(firestore, userId, 'debts', debtId);
 }
 
 /**
  * Alert helpers
  */
 export async function markAlertAsRead(firestore: Firestore, userId: string, alertId: string) {
-  return updateDoc(doc(firestore, 'users', userId, 'alerts', alertId), { read: true });
+  try {
+    return await updateDoc(doc(firestore, 'users', userId, 'alerts', alertId), { read: true });
+  } catch (err) {
+    if (!isFirestorePermissionError(err)) throw err;
+    return undefined;
+  }
 }
 
 export async function deleteAlert(firestore: Firestore, userId: string, alertId: string) {
-  return deleteDoc(doc(firestore, 'users', userId, 'alerts', alertId));
+  try {
+    return await deleteDoc(doc(firestore, 'users', userId, 'alerts', alertId));
+  } catch (err) {
+    if (!isFirestorePermissionError(err)) throw err;
+    return undefined;
+  }
 }
 
 /**
@@ -317,7 +388,7 @@ export async function saveMonthlyReport(
   userId: string,
   report: Omit<MonthlyReport, 'id' | 'userId'>
 ) {
-  return addDoc(collections.reports(firestore, userId), {
+  return addWithFallback(collections.reports(firestore, userId), userId, 'reports', {
     ...report,
     userId,
   });
@@ -331,14 +402,11 @@ export async function addReceipt(
   userId: string,
   receipt: Omit<ReceiptRecord, 'id' | 'userId' | 'createdAt'>
 ) {
-  return addDoc(
-    collections.receipts(firestore, userId),
-    sanitizeFirestorePayload({
-      ...receipt,
-      userId,
-      createdAt: new Date().toISOString(),
-    })
-  );
+  return addWithFallback(collections.receipts(firestore, userId), userId, 'receipts', {
+    ...receipt,
+    userId,
+    createdAt: new Date().toISOString(),
+  });
 }
 
 export async function updateReceipt(
@@ -347,10 +415,7 @@ export async function updateReceipt(
   receiptId: string,
   updates: Partial<ReceiptRecord>
 ) {
-  return updateDoc(
-    doc(firestore, 'users', userId, 'receipts', receiptId),
-    sanitizeFirestorePayload(updates)
-  );
+  return updateWithFallback(firestore, userId, 'receipts', receiptId, updates);
 }
 
 export async function deleteReceipt(
@@ -358,7 +423,7 @@ export async function deleteReceipt(
   userId: string,
   receiptId: string
 ) {
-  return deleteDoc(doc(firestore, 'users', userId, 'receipts', receiptId));
+  return deleteWithFallback(firestore, userId, 'receipts', receiptId);
 }
 
 /**
@@ -395,11 +460,10 @@ export async function deleteUserAllData(firestore: Firestore, userId: string): P
     }
   }
 
-  // Delete the top-level user document if it exists
   try {
     await deleteDoc(doc(firestore, 'users', userId));
   } catch (err) {
     console.warn(`Failed to delete user doc for ${userId}:`, err);
   }
+  clearAllLocalUserRecords(userId);
 }
-

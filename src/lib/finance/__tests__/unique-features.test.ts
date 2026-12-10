@@ -8,6 +8,7 @@ import {
 import { analyzeBehavioralSpendDna } from '@/lib/finance/spend-dna';
 import { computePeriodMetrics } from '@/lib/finance/period-filter';
 import { sanitizeFirestorePayload } from '@/lib/finance/firestore-service';
+import { isFirestorePermissionError } from '@/lib/finance/local-fallback-store';
 import { DebtItem, Transaction } from '@/lib/types/finance';
 
 describe('Natural Language Transaction Parser', () => {
@@ -305,5 +306,11 @@ describe('Firestore Payload Sanitizer', () => {
     expect('unitPrice' in cleaned.items[0]).toBe(false);
     expect(cleaned.merchant).toBe('333');
     expect(cleaned.totalAmount).toBe(999);
+  });
+
+  it('detects Firebase permission-denied errors accurately', () => {
+    expect(isFirestorePermissionError({ code: 'permission-denied', message: 'Denied' })).toBe(true);
+    expect(isFirestorePermissionError(new Error('Missing or insufficient permissions.'))).toBe(true);
+    expect(isFirestorePermissionError(new Error('Network timeout'))).toBe(false);
   });
 });

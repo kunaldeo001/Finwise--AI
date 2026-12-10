@@ -125,7 +125,7 @@ export function DebtManager() {
 
     const emi = calculateEMI(principal, rate, tenure);
 
-    if (!finwise.firestore || !finwise.user?.uid) {
+    if (!finwise.isAuthenticated || !finwise.firestore || !finwise.user?.uid) {
       toast({ title: 'Demo Session', description: 'Debt recorded in local view.' });
       setIsAddOpen(false);
       return;
@@ -133,7 +133,7 @@ export function DebtManager() {
 
     try {
       if (editingId) {
-        await updateDebt(finwise.firestore, finwise.user.uid, editingId, {
+        const outcome = await updateDebt(finwise.firestore, finwise.user.uid, editingId, {
           name: formData.name.trim(),
           principal,
           interestRate: rate,
@@ -144,9 +144,11 @@ export function DebtManager() {
           category: formData.category,
           extraMonthlyPayment: extra,
         });
-        toast({ title: 'Debt Updated' });
+        toast({
+          title: outcome.isLocalFallback ? 'Debt Updated Locally' : 'Debt Updated',
+        });
       } else {
-        await addDebt(finwise.firestore, finwise.user.uid, {
+        const outcome = await addDebt(finwise.firestore, finwise.user.uid, {
           name: formData.name.trim(),
           principal,
           interestRate: rate,
@@ -157,7 +159,12 @@ export function DebtManager() {
           category: formData.category,
           extraMonthlyPayment: extra,
         });
-        toast({ title: 'Loan Added', description: `Calculated monthly EMI: ₹${emi.toLocaleString('en-IN')}` });
+        toast({
+          title: outcome.isLocalFallback ? 'Loan Saved to Workspace' : 'Loan Added',
+          description: `Calculated monthly EMI: ₹${emi.toLocaleString('en-IN')}${
+            outcome.isLocalFallback ? ' (stored locally — deploy firestore.rules for cloud sync)' : ''
+          }`,
+        });
       }
       setIsAddOpen(false);
     } catch (err: any) {
@@ -166,7 +173,7 @@ export function DebtManager() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!finwise.firestore || !finwise.user?.uid) {
+    if (!finwise.isAuthenticated || !finwise.firestore || !finwise.user?.uid) {
       toast({ title: 'Sample Debt Removed' });
       return;
     }

@@ -9,6 +9,12 @@ import {
 } from '@/firebase';
 import { collections } from '@/lib/finance/firestore-service';
 import {
+  getLocalRecords,
+  addLocalRecord,
+  deleteLocalRecord,
+  LOCAL_STORE_EVENT,
+} from '@/lib/finance/local-fallback-store';
+import {
   Transaction,
   Budget,
   FinancialGoal,
@@ -98,9 +104,8 @@ export function useFinwiseData() {
   // In-session demo transactions (if user adds test records in demo mode)
   const [sessionDemoTransactions, setSessionDemoTransactions] = useState<Transaction[]>([]);
   const [sessionDemoReceipts, setSessionDemoReceipts] = useState<ReceiptRecord[]>([]);
-  // Strictly per-UID fallback records if deployed Firestore rules block subcollection writes
-  const [localUserTransactions, setLocalUserTransactions] = useState<Transaction[]>([]);
-  const [localUserReceipts, setLocalUserReceipts] = useState<ReceiptRecord[]>([]);
+  // Strictly per-UID fallback store tick so mutations re-read all 6 local collections reactively
+  const [localStoreVersion, setLocalStoreVersion] = useState(0);
 
   useEffect(() => {
     if (isDemo && typeof window !== 'undefined') {
@@ -114,21 +119,41 @@ export function useFinwiseData() {
   }, [isDemo]);
 
   useEffect(() => {
-    if (!isAuthenticated || !user?.uid || typeof window === 'undefined') {
-      setLocalUserTransactions([]);
-      setLocalUserReceipts([]);
-      return;
-    }
-    try {
-      const storedTxs = localStorage.getItem(`finwise_local_txs_${user.uid}`);
-      setLocalUserTransactions(storedTxs ? JSON.parse(storedTxs) : []);
-      const storedRecs = localStorage.getItem(`finwise_local_receipts_${user.uid}`);
-      setLocalUserReceipts(storedRecs ? JSON.parse(storedRecs) : []);
-    } catch {
-      setLocalUserTransactions([]);
-      setLocalUserReceipts([]);
-    }
-  }, [isAuthenticated, user?.uid]);
+    if (typeof window === 'undefined') return;
+    const onLocalStoreChange = () => setLocalStoreVersion((v) => v + 1);
+    window.addEventListener(LOCAL_STORE_EVENT, onLocalStoreChange);
+    return () => window.removeEventListener(LOCAL_STORE_EVENT, onLocalStoreChange);
+  }, []);
+
+  const localUserTransactions = useMemo(() => {
+    void localStoreVersion;
+    return isAuthenticated ? getLocalRecords<Transaction>(user?.uid, 'transactions') : [];
+  }, [isAuthenticated, user?.uid, localStoreVersion]);
+
+  const localUserBudgets = useMemo(() => {
+    void localStoreVersion;
+    return isAuthenticated ? getLocalRecords<Budget>(user?.uid, 'budgets') : [];
+  }, [isAuthenticated, user?.uid, localStoreVersion]);
+
+  const localUserGoals = useMemo(() => {
+    void localStoreVersion;
+    return isAuthenticated ? getLocalRecords<FinancialGoal>(user?.uid, 'goals') : [];
+  }, [isAuthenticated, user?.uid, localStoreVersion]);
+
+  const localUserInvestments = useMemo(() => {
+    void localStoreVersion;
+    return isAuthenticated ? getLocalRecords<Investment>(user?.uid, 'investments') : [];
+  }, [isAuthenticated, user?.uid, localStoreVersion]);
+
+  const localUserDebts = useMemo(() => {
+    void localStoreVersion;
+    return isAuthenticated ? getLocalRecords<DebtItem>(user?.uid, 'debts') : [];
+  }, [isAuthenticated, user?.uid, localStoreVersion]);
+
+  const localUserReceipts = useMemo(() => {
+    void localStoreVersion;
+    return isAuthenticated ? getLocalRecords<ReceiptRecord>(user?.uid, 'receipts') : [];
+  }, [isAuthenticated, user?.uid, localStoreVersion]);
 
   // Canonical datasets:
   // In Authenticated Mode: STRICTLY user's Firestore records (+ strictly UID-scoped local fallback if rules blocked). Never polluted with demo data.
@@ -155,7 +180,7 @@ export function useFinwiseData() {
   }, [isAuthenticated, dbTransactions, localUserTransactions, isDemo, sessionDemoTransactions]);
 
   const budgets: Budget[] = useMemo(() => {
-    if (isAuthenticated) return dbBudgets || [];
+    if (isAuthenticated) return [...localUserBudgets, ...(dbBudgets || [])];
     if (isDemo) {
       return DEMO_BUDGETS.map((b, idx) => ({
         ...b,
@@ -164,10 +189,10 @@ export function useFinwiseData() {
       }));
     }
     return [];
-  }, [isAuthenticated, dbBudgets, isDemo]);
+  }, [isAuthenticated, dbBudgets, localUserBudgets, isDemo]);
 
   const goals: FinancialGoal[] = useMemo(() => {
-    if (isAuthenticated) return dbGoals || [];
+    if (isAuthenticated) return [...localUserGoals, ...(dbGoals || [])];
     if (isDemo) {
       return DEMO_GOALS.map((g, idx) => ({
         ...g,
@@ -177,10 +202,10 @@ export function useFinwiseData() {
       }));
     }
     return [];
-  }, [isAuthenticated, dbGoals, isDemo]);
+  }, [isAuthenticated, dbGoals, localUserGoals, isDemo]);
 
   const investments: Investment[] = useMemo(() => {
-    if (isAuthenticated) return dbInvestments || [];
+    if (isAuthenticated) return [...localUserInvestments, ...(dbInvestments || [])];
     if (isDemo) {
       return DEMO_INVESTMENTS.map((inv, idx) => ({
         ...inv,
@@ -189,10 +214,10 @@ export function useFinwiseData() {
       }));
     }
     return [];
-  }, [isAuthenticated, dbInvestments, isDemo]);
+  }, [isAuthenticated, dbInvestments, localUserInvestments, isDemo]);
 
   const debts: DebtItem[] = useMemo(() => {
-    if (isAuthenticated) return dbDebts || [];
+    if (isAuthenticated) return [...localUserDebts, ...(dbDebts || [])];
     if (isDemo) {
       return DEMO_DEBTS.map((d, idx) => ({
         ...d,
@@ -201,7 +226,7 @@ export function useFinwiseData() {
       }));
     }
     return [];
-  }, [isAuthenticated, dbDebts, isDemo]);
+  }, [isAuthenticated, dbDebts, localUserDebts, isDemo]);
 
   const alerts: SmartAlert[] = useMemo(() => {
     if (isAuthenticated) return dbAlerts || [];
@@ -438,61 +463,31 @@ export function useFinwiseData() {
     }
   };
 
-  // Strictly UID-scoped local fallback helpers when deployed Firestore rules reject writes
+  // Strictly UID-scoped local fallback helpers (delegated to unified local-fallback-store)
   const addLocalTransaction = (tx: Omit<Transaction, 'id' | 'userId' | 'createdAt'>) => {
     if (!user?.uid) return;
-    const newTx: Transaction = {
+    addLocalRecord(user.uid, 'transactions', {
       ...tx,
-      id: `local-tx-${Date.now()}`,
-      userId: user.uid,
       createdAt: new Date().toISOString(),
-    };
-    const updated = [newTx, ...localUserTransactions];
-    setLocalUserTransactions(updated);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(`finwise_local_txs_${user.uid}`, JSON.stringify(updated));
-      } catch {}
-    }
+    });
   };
 
   const addLocalReceipt = (receipt: Omit<ReceiptRecord, 'id' | 'userId' | 'createdAt'>) => {
     if (!user?.uid) return;
-    const newRec: ReceiptRecord = {
+    addLocalRecord(user.uid, 'receipts', {
       ...receipt,
-      id: `local-rec-${Date.now()}`,
-      userId: user.uid,
       createdAt: new Date().toISOString(),
-    };
-    const updated = [newRec, ...localUserReceipts];
-    setLocalUserReceipts(updated);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(`finwise_local_receipts_${user.uid}`, JSON.stringify(updated));
-      } catch {}
-    }
+    });
   };
 
   const deleteLocalTransaction = (txId: string) => {
     if (!user?.uid) return;
-    const updated = localUserTransactions.filter((t) => t.id !== txId);
-    setLocalUserTransactions(updated);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(`finwise_local_txs_${user.uid}`, JSON.stringify(updated));
-      } catch {}
-    }
+    deleteLocalRecord(user.uid, 'transactions', txId);
   };
 
   const deleteLocalReceipt = (receiptId: string) => {
     if (!user?.uid) return;
-    const updated = localUserReceipts.filter((r) => r.id !== receiptId);
-    setLocalUserReceipts(updated);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem(`finwise_local_receipts_${user.uid}`, JSON.stringify(updated));
-      } catch {}
-    }
+    deleteLocalRecord(user.uid, 'receipts', receiptId);
   };
 
   return {

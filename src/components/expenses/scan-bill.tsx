@@ -159,12 +159,6 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
     setStep('REVIEW');
   };
 
-  const isPermissionError = (err: unknown): boolean => {
-    const code = (err as { code?: string })?.code || '';
-    const msg = ((err as { message?: string })?.message || '').toLowerCase();
-    return code === 'permission-denied' || msg.includes('permission');
-  };
-
   const handleSaveTransaction = async () => {
     const parsedAmount = parseFloat(amount);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
@@ -196,14 +190,14 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
         merchant: cleanMerchant,
         transactionDate: txDate,
         totalAmount: parsedAmount,
-        ...( !isNaN(parsedTax) ? { tax: parsedTax } : {} ),
+        ...(!isNaN(parsedTax) ? { tax: parsedTax } : {}),
         currency: 'INR',
         paymentMethod,
         category,
         items,
         confidence,
         status: 'PROCESSED' as const,
-        ...( cleanNotes ? { notes: cleanNotes } : {} ),
+        ...(cleanNotes ? { notes: cleanNotes } : {}),
       };
 
       const txPayload = {
@@ -213,46 +207,30 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
         category,
         date: txDate,
         paymentMethod,
-        ...( !isNaN(parsedTax) ? { taxAmount: parsedTax } : {} ),
+        ...(!isNaN(parsedTax) ? { taxAmount: parsedTax } : {}),
         description:
           cleanNotes ||
           `${isManualEntry ? 'Manual receipt entry' : 'Verified receipt extraction'} (${cleanMerchant})`,
       };
 
       if (finwise.isAuthenticated && finwise.firestore && finwise.user?.uid) {
-        let txSavedToCloud = false;
-        let receiptSavedToCloud = false;
+        const txOutcome = await addTransaction(finwise.firestore, finwise.user.uid, txPayload);
+        const recOutcome = await addReceipt(finwise.firestore, finwise.user.uid, receiptPayload);
 
-        try {
-          await addTransaction(finwise.firestore, finwise.user.uid, txPayload);
-          txSavedToCloud = true;
-        } catch (txErr) {
-          if (!isPermissionError(txErr)) throw txErr;
-          finwise.addLocalTransaction(txPayload);
-        }
-
-        try {
-          await addReceipt(finwise.firestore, finwise.user.uid, receiptPayload);
-          receiptSavedToCloud = true;
-        } catch (recErr) {
-          if (!isPermissionError(recErr)) throw recErr;
-          finwise.addLocalReceipt(receiptPayload);
-        }
-
-        if (txSavedToCloud && receiptSavedToCloud) {
+        if (!txOutcome.isLocalFallback && !recOutcome.isLocalFallback) {
           toast({
             title: 'Transaction Saved to Firestore',
             description: `Logged ₹${parsedAmount.toLocaleString('en-IN')} for ${cleanMerchant} under ${category}.`,
           });
-        } else if (txSavedToCloud) {
+        } else if (!txOutcome.isLocalFallback) {
           toast({
             title: 'Transaction Saved',
-            description: `Logged ₹${parsedAmount.toLocaleString('en-IN')} to Firestore. Receipt archived locally (deploy firestore.rules for cloud receipt sync).`,
+            description: `Logged ₹${parsedAmount.toLocaleString('en-IN')} to Firestore. Receipt archived locally.`,
           });
         } else {
           toast({
-            title: 'Saved Locally (Cloud Rules Pending)',
-            description: `Logged ₹${parsedAmount.toLocaleString('en-IN')} for ${cleanMerchant}. Deploy firestore.rules in Firebase Console to enable cloud sync.`,
+            title: 'Saved to Workspace',
+            description: `Logged ₹${parsedAmount.toLocaleString('en-IN')} for ${cleanMerchant} locally (deploy firestore.rules to sync to Cloud Firestore).`,
           });
         }
       } else {

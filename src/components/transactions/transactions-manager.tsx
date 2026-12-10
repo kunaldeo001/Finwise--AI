@@ -146,20 +146,16 @@ export function TransactionsManager() {
     }
 
     try {
-      await addTransaction(finwise.firestore, finwise.user.uid, txPayload);
-      toast({ title: 'Transaction Saved', description: `Added ₹${amt.toLocaleString('en-IN')}.` });
+      const outcome = await addTransaction(finwise.firestore, finwise.user.uid, txPayload);
+      toast({
+        title: outcome.isLocalFallback ? 'Transaction Saved Locally' : 'Transaction Saved',
+        description: outcome.isLocalFallback
+          ? `Added ₹${amt.toLocaleString('en-IN')} to your workspace (deploy firestore.rules for cloud sync).`
+          : `Added ₹${amt.toLocaleString('en-IN')}.`,
+      });
     } catch (err: any) {
-      const msg = (err?.message || '').toLowerCase();
-      if (err?.code === 'permission-denied' || msg.includes('permission')) {
-        finwise.addLocalTransaction(txPayload);
-        toast({
-          title: 'Saved Locally (Cloud Rules Pending)',
-          description: `Added ₹${amt.toLocaleString('en-IN')}. Deploy firestore.rules in Firebase Console for cloud sync.`,
-        });
-      } else {
-        toast({ variant: 'destructive', title: 'Error', description: err.message || 'Failed to save.' });
-        return;
-      }
+      toast({ variant: 'destructive', title: 'Error', description: err.message || 'Failed to save.' });
+      return;
     }
     setIsAddOpen(false);
     setFormData({
@@ -222,24 +218,11 @@ export function TransactionsManager() {
           description: `${parsedNl.type === 'income' ? '+' : '-'}₹${parsedNl.amount.toLocaleString('en-IN')} • ${parsedNl.merchant} (${parsedNl.category})`,
         });
       } else {
-        try {
-          await addTransaction(finwise.firestore, finwise.user.uid, txPayload);
-          toast({
-            title: 'Transaction Committed',
-            description: `${parsedNl.type === 'income' ? '+' : '-'}₹${parsedNl.amount.toLocaleString('en-IN')} • ${parsedNl.merchant} (${parsedNl.category})`,
-          });
-        } catch (txErr: any) {
-          const msg = (txErr?.message || '').toLowerCase();
-          if (txErr?.code === 'permission-denied' || msg.includes('permission')) {
-            finwise.addLocalTransaction(txPayload);
-            toast({
-              title: 'Logged Locally (Cloud Rules Pending)',
-              description: `${parsedNl.type === 'income' ? '+' : '-'}₹${parsedNl.amount.toLocaleString('en-IN')} • ${parsedNl.merchant}`,
-            });
-          } else {
-            throw txErr;
-          }
-        }
+        const outcome = await addTransaction(finwise.firestore, finwise.user.uid, txPayload);
+        toast({
+          title: outcome.isLocalFallback ? 'Transaction Saved Locally' : 'Transaction Committed',
+          description: `${parsedNl.type === 'income' ? '+' : '-'}₹${parsedNl.amount.toLocaleString('en-IN')} • ${parsedNl.merchant} (${parsedNl.category})`,
+        });
       }
       setNlInput('');
     } catch (err: any) {
