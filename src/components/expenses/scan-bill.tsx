@@ -431,18 +431,18 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
 
       {/* STEP 3: INTERACTIVE RECEIPT REVIEW SCREEN */}
       {step === 'REVIEW' && (
-        <div className="space-y-4 animate-fade-in">
+        <div className="space-y-3 animate-fade-in">
           {/* Review Header Banner */}
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="size-9 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-                <Receipt className="size-5" />
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <div className="size-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                <Receipt className="size-4" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <h4 className="text-xs font-bold text-foreground flex items-center gap-2">
                   {isManualEntry ? 'Manual Receipt Entry' : 'Receipt Scanned Successfully'}
                 </h4>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   {isManualEntry
                     ? 'Enter receipt details and optional line items before committing to your ledger.'
                     : 'Review extracted data below before committing to your ledger.'}
@@ -475,7 +475,7 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
           </div>
 
           {/* Form Fields Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-card p-4 rounded-xl border border-border/80">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-card p-3.5 rounded-xl border border-border/80">
             <div className="space-y-1 sm:col-span-2">
               <Label className="text-xs font-medium">Merchant / Vendor Name</Label>
               <Input
@@ -565,7 +565,7 @@ export function ScanBill({ onSuccess, onCancel }: ScanBillProps) {
           </div>
 
           {/* Line Items Section */}
-          <div className="space-y-2 bg-card p-4 rounded-xl border border-border/80">
+          <div className="space-y-2 bg-card p-3.5 rounded-xl border border-border/80">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-semibold">Extracted Line Items ({items.length})</Label>
               <Button

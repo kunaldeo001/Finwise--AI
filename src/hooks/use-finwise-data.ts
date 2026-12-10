@@ -473,6 +473,28 @@ export function useFinwiseData() {
     }
   };
 
+  const deleteLocalTransaction = (txId: string) => {
+    if (!user?.uid) return;
+    const updated = localUserTransactions.filter((t) => t.id !== txId);
+    setLocalUserTransactions(updated);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`finwise_local_txs_${user.uid}`, JSON.stringify(updated));
+      } catch {}
+    }
+  };
+
+  const deleteLocalReceipt = (receiptId: string) => {
+    if (!user?.uid) return;
+    const updated = localUserReceipts.filter((r) => r.id !== receiptId);
+    setLocalUserReceipts(updated);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`finwise_local_receipts_${user.uid}`, JSON.stringify(updated));
+      } catch {}
+    }
+  };
+
   return {
     user,
     isAuthenticated,
@@ -500,5 +522,7 @@ export function useFinwiseData() {
     addDemoReceipt,
     addLocalTransaction,
     addLocalReceipt,
+    deleteLocalTransaction,
+    deleteLocalReceipt,
   };
 }

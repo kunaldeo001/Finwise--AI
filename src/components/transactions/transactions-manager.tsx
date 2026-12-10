@@ -174,7 +174,12 @@ export function TransactionsManager() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!finwise.firestore || !finwise.user?.uid) {
+    if (id.startsWith('local-tx-')) {
+      finwise.deleteLocalTransaction(id);
+      toast({ title: 'Deleted', description: 'Local transaction removed.' });
+      return;
+    }
+    if (!finwise.isAuthenticated || !finwise.firestore || !finwise.user?.uid) {
       toast({ title: 'Notice', description: 'Sample transaction removed from demo view.' });
       return;
     }
@@ -722,7 +727,7 @@ export function TransactionsManager() {
 
       {/* Bill Scanner Dialog Component */}
       <Dialog open={isScanOpen} onOpenChange={setIsScanOpen}>
-        <DialogContent className="max-w-2xl w-[95vw] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-xl w-[92vw] max-h-[85vh] overflow-y-auto p-4 sm:p-5">
           <DialogHeader>
             <DialogTitle>AI Receipt & Bill Scanner</DialogTitle>
             <DialogDescription className="text-xs">
